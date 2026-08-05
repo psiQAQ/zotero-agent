@@ -3,7 +3,14 @@
  * Source of truth is scihub.sources (user config); resolvers is the enabled-time projection.
  * Pure functions — no Zotero imports.
  */
-import { buildResolver, mergeResolvers, parseResolvers, Resolver, SCIHUB_SELECTOR, ANNAS_SELECTOR } from "./pdfResolvers";
+import {
+  buildResolver,
+  mergeResolvers,
+  parseResolvers,
+  Resolver,
+  SCIHUB_SELECTOR,
+  ANNAS_SELECTOR,
+} from "./pdfResolvers";
 
 export interface ScihubSource {
   url: string;
@@ -32,17 +39,28 @@ export const DEFAULT_SCIHUB_SOURCES: ScihubSource[] = [
   { url: "https://www.wellesu.com/{doi}" },
   { url: "https://www.pismin.com/{doi}" },
   { url: "https://sci-hub.usualwant.com/{doi}" },
-  { url: "https://annas-archive.se/scidb/{doi}/", selector: ANNAS_SELECTOR, attribute: "href" },
-  { url: "https://annas-archive.gl/scidb/{doi}/", selector: ANNAS_SELECTOR, attribute: "href" },
+  {
+    url: "https://annas-archive.se/scidb/{doi}/",
+    selector: ANNAS_SELECTOR,
+    attribute: "href",
+  },
+  {
+    url: "https://annas-archive.gl/scidb/{doi}/",
+    selector: ANNAS_SELECTOR,
+    attribute: "href",
+  },
 ];
 
 /** Parse the scihub.sources pref defensively. */
 export function parseSources(raw: unknown): ScihubSource[] {
-  if (Array.isArray(raw)) return raw.filter((s) => s && typeof s.url === "string");
+  if (Array.isArray(raw))
+    return raw.filter((s) => s && typeof s.url === "string");
   if (typeof raw !== "string" || !raw.trim()) return [];
   try {
     const p = JSON.parse(raw);
-    return Array.isArray(p) ? p.filter((s) => s && typeof s.url === "string") : [];
+    return Array.isArray(p)
+      ? p.filter((s) => s && typeof s.url === "string")
+      : [];
   } catch {
     return [];
   }
@@ -64,7 +82,11 @@ function sourceToResolver(s: ScihubSource): Resolver {
  * Compute the findPDFs.resolvers value: enabled → our sources + external; disabled → external only.
  * Never touches foreign (non-mcpManaged) resolvers.
  */
-export function syncScihubResolvers(enabled: boolean, sources: ScihubSource[], existingRaw: unknown): any[] {
+export function syncScihubResolvers(
+  enabled: boolean,
+  sources: ScihubSource[],
+  existingRaw: unknown,
+): any[] {
   const existing = parseResolvers(existingRaw);
   const mine = enabled ? sources.map(sourceToResolver) : [];
   return mergeResolvers(existing, mine);

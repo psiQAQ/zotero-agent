@@ -16,17 +16,21 @@
 ## 分阶段方案
 
 ### Phase 1 导入（→ unclassify）
+
 `run_javascript` 分批（每批 ~20）调 `Zotero.Attachments.importFromFile({file, collections:[<unclassify id>]})`，记录 `path → itemKey` 映射。导入为 standalone attachment，等 Phase 2 建 parent。
 
 ### Phase 2 元数据识别
+
 `Zotero.RecognizeDocument.recognizeItems()` 批量识别（多数有 DOI / arXiv）。预期失败项：书籍、专利、学位论文、海报 / 补充材料。失败项按文件名手动补建 parent（book / patent / thesis / journalArticle）。判据：attachment 有 parentItem 或进入失败清单。
 
 ### Phase 3 查重
-1) 源内重复：按文件名 / 标题先行合并（保留一份，另一份 `deleted=true`）。
-2) 与库存查重：`find_duplicates`（原生引擎）为主，辅以标题模糊比对。
-3) 处理原则：**保留库中已有条目，重复的新导入项进回收站**（`deleted=true`，绝不 `eraseTx`）。
+
+1. 源内重复：按文件名 / 标题先行合并（保留一份，另一份 `deleted=true`）。
+2. 与库存查重：`find_duplicates`（原生引擎）为主，辅以标题模糊比对。
+3. 处理原则：**保留库中已有条目，重复的新导入项进回收站**（`deleted=true`，绝不 `eraseTx`）。
 
 ### Phase 4 全库分类 + 中文打标
+
 - 先拉全库标题清单，制定**统一中文标签词表**，维度：
   1. 主题（按库的实际研究方向）
   2. 方法（深度学习 / 几何法 / 蒙特卡洛 / 3D 高斯…）
@@ -37,9 +41,11 @@
 - 一致性控制：词表集中登记，新增标签必须先查表，避免同义词分裂。
 
 ### Phase 5 旧标签清理
+
 Phase 4 的 `set` 已清掉条目级旧标签；收尾用 `Zotero.Tags.purge()` / `removeFromLibrary` 清库级残留孤儿标签；工作流标签 rename 中文（reviewer N → 审稿人 N、resolved → 已解决 等，语义不明的保留原样并在报告中列出待裁决）。最终校验：全库无纯英文主题标签。
 
 ### Phase 6 测试完善 + 回归
+
 审查 `test/*.cjs` 单测与 `Zotero.ZoteroMCPSelfTest`；针对本次重度使用路径（run_javascript 大批量、write_tag set、find_duplicates、add_items_to_collection）补测试场景；`npm test` 本地全绿 + `SelfTest.run('protocol')` 全通过；过程中发现的 bug 修复并 `deploy-live.mjs` 热部署验证。
 
 ### Phase 7 push

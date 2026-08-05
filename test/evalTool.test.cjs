@@ -1,37 +1,42 @@
-const test = require('node:test');
-const assert = require('node:assert');
-const { runUserJavaScript } = require('../.tmp-test/evalTool.js');
+const test = require("node:test");
+const assert = require("node:assert");
+const { runUserJavaScript } = require("../.tmp-test/evalTool.js");
 
-test('returns JSON-serialized result of top-level return', async () => {
-  const r = await runUserJavaScript('return 1 + 2;', {});
+test("returns JSON-serialized result of top-level return", async () => {
+  const r = await runUserJavaScript("return 1 + 2;", {});
   assert.deepStrictEqual(r, { result: 3, logs: [], error: null });
 });
 
-test('injected globals are visible to user code', async () => {
+test("injected globals are visible to user code", async () => {
   const fakeZotero = { Libraries: { userLibraryID: 42 } };
-  const r = await runUserJavaScript('return Zotero.Libraries.userLibraryID;', { Zotero: fakeZotero });
+  const r = await runUserJavaScript("return Zotero.Libraries.userLibraryID;", {
+    Zotero: fakeZotero,
+  });
   assert.strictEqual(r.result, 42);
 });
 
-test('captures console output into logs', async () => {
+test("captures console output into logs", async () => {
   const r = await runUserJavaScript('console.log("hi", 7); return null;', {});
-  assert.deepStrictEqual(r.logs, ['hi 7']);
+  assert.deepStrictEqual(r.logs, ["hi 7"]);
 });
 
-test('top-level await works', async () => {
-  const r = await runUserJavaScript('const v = await Promise.resolve(5); return v * 2;', {});
+test("top-level await works", async () => {
+  const r = await runUserJavaScript(
+    "const v = await Promise.resolve(5); return v * 2;",
+    {},
+  );
   assert.strictEqual(r.result, 10);
 });
 
-test('errors are captured, not thrown', async () => {
+test("errors are captured, not thrown", async () => {
   const r = await runUserJavaScript('throw new Error("boom");', {});
   assert.strictEqual(r.result, null);
-  assert.strictEqual(r.error.message, 'boom');
-  assert.ok(typeof r.error.stack === 'string');
+  assert.strictEqual(r.error.message, "boom");
+  assert.ok(typeof r.error.stack === "string");
 });
 
-test('undefined return normalizes to null', async () => {
-  const r = await runUserJavaScript('const x = 1;', {});
+test("undefined return normalizes to null", async () => {
+  const r = await runUserJavaScript("const x = 1;", {});
   assert.strictEqual(r.result, null);
 });
 
@@ -68,7 +73,10 @@ test("negative timeout_ms clamps to minimum without hanging; sync return still w
 
 test("truncation cutting a surrogate pair still yields a JSON-serializable envelope", async () => {
   // '"' + 99998×a puts the 100_000-char cut right between the 😀 high/low surrogates
-  const r = await runUserJavaScript("return 'a'.repeat(99998) + '\\u{1F600}'.repeat(2000);", {});
+  const r = await runUserJavaScript(
+    "return 'a'.repeat(99998) + '\\u{1F600}'.repeat(2000);",
+    {},
+  );
   assert.equal(r.truncated, true);
   const s = JSON.stringify(r); // well-formed stringify must not throw on the lone surrogate
   assert.ok(JSON.parse(s));

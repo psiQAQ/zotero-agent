@@ -14,16 +14,17 @@
 
 四仓库深度调研结论（对照 `MCP基座调研对比.md` 与本次逐仓库源码调研）：
 
-| 来源 | 采纳 | 理由 |
-|---|---|---|
-| **ZotSeek** | tool 错误改 `result.isError`、Origin 校验、协议版本协商、self-test 体系、RRF 混合搜索 | 前三项是 MCP 规范正确性问题（现状违反）；self-test 是 27 个工具唯一可行的回归网；RRF 补纯向量搜索对"作者+年份"类查询的天然弱点 |
-| **mcp-server-zotero-dev** | eval 超时 + 结果限幅、`reload_plugin`/`install_plugin_from_url`、工具 description 引导 | evalTool 现在会被永不 resolve 的 await 永久挂死、会被兆级返回撑爆；AddonManager 两个工具直接消灭"手动拷 xpi 到 <zotero-host>"的开发循环痛点 |
-| **zotero-mcp-54yyyu** | identifier 导入、缺 PDF 审计+补齐、scite 撤稿检查、OpenAlex 引文发现、注释综述包、查重合并、批量 tag、搜索失败降级级联 | 全是本插件空白的工具面；其 schema/幂等/dry-run 设计成熟，实现换成进程内原生 API |
-| **papersgpt-for-zotero** | **本轮无落地项** | SSE 流式范本——本插件无 LLM 流式输出需求（MCP 一问一答）；PDF 版面重建技巧（众数行高/bbox 溯源）与"页级定位"绑定，页级定位已推迟（见 §12），届时一并取用 |
+| 来源                      | 采纳                                                                                                                   | 理由                                                                                                                                                    |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **ZotSeek**               | tool 错误改 `result.isError`、Origin 校验、协议版本协商、self-test 体系、RRF 混合搜索                                  | 前三项是 MCP 规范正确性问题（现状违反）；self-test 是 27 个工具唯一可行的回归网；RRF 补纯向量搜索对"作者+年份"类查询的天然弱点                          |
+| **mcp-server-zotero-dev** | eval 超时 + 结果限幅、`reload_plugin`/`install_plugin_from_url`、工具 description 引导                                 | evalTool 现在会被永不 resolve 的 await 永久挂死、会被兆级返回撑爆；AddonManager 两个工具直接消灭"手动拷 xpi 到 <zotero-host>"的开发循环痛点             |
+| **zotero-mcp-54yyyu**     | identifier 导入、缺 PDF 审计+补齐、scite 撤稿检查、OpenAlex 引文发现、注释综述包、查重合并、批量 tag、搜索失败降级级联 | 全是本插件空白的工具面；其 schema/幂等/dry-run 设计成熟，实现换成进程内原生 API                                                                         |
+| **papersgpt-for-zotero**  | **本轮无落地项**                                                                                                       | SSE 流式范本——本插件无 LLM 流式输出需求（MCP 一问一答）；PDF 版面重建技巧（众数行高/bbox 溯源）与"页级定位"绑定，页级定位已推迟（见 §12），届时一并取用 |
 
 **明确不做**（YAGNI，理由见 §12）：本地 ChromeWorker 嵌入、语义索引页级定位、`(library_key, item_key)` schema 迁移、`/open` launcher、SSE、UI 检查/截图工具、挂 23119 备用 transport、advanced_search、程序化 PDF 标注、MCP prompts。
 
 **门禁归属约定**（贯穿全计划）：
+
 - 只读工具（含调外部免 key API 的 scite/OpenAlex）：无门禁；工具 description 注明"会把库内 DOI 发送到外部服务"
 - 库写操作（import/fetch_pdf/merge/batch_tags）：挂现有 `write.enabled`（默认关）
 - 进程级权限（reload/install plugin）：挂现有 `eval.enabled`（默认关，信任级别等同 run_javascript）——不新增 pref
@@ -81,6 +82,7 @@ zotero-mcp-plugin/test/
 MCP 规范要求：工具**执行**失败应返回 HTTP 200 + `result.isError: true`（LLM 能读到错误内容并自行处理）；只有协议层问题才用 JSON-RPC error。现状 `handleToolCall` 把所有异常（含"未知工具"、门禁拒绝）都包成 `-32603` 协议错误——部分客户端会当传输故障重试/断连，LLM 看不到错误文本。全部 28 个工具受影响。
 
 **Files:**
+
 - Modify: `zotero-mcp-plugin/src/modules/streamableMCPServer.ts:1367-1389`（`handleToolCall` 的 `default` 分支与 `catch` 块）
 
 - [ ] **Step 1: 改 `default` 分支为 -32602 协议错误（未知工具属"请求无效"，保持协议错误但换对码）**
@@ -108,7 +110,7 @@ MCP 规范要求：工具**执行**失败应返回 HTTP 200 + `result.isError: t
 ```ts
     } catch (error) {
       ztoolkit.log(`[StreamableMCP] Tool call error for ${name}: ${error}`);
-      return this.createError(request.id ?? null, -32603, 
+      return this.createError(request.id ?? null, -32603,
         `Error executing ${name}: ${error instanceof Error ? error.message : String(error)}`);
     }
 ```
@@ -155,6 +157,7 @@ git commit -m "fix(mcp): tool execution errors return result.isError, not -32603
 MCP 规范要求 HTTP transport 校验 Origin。本插件是裸 nsIServerSocket，没有 Zotero 官方 server 的浏览器 UA 拦截兜底，恶意网页经 DNS rebinding 可绕过同源直打 `127.0.0.1:23120`，当前 PSK 是唯一防线。照 ZotSeek 语义：无 Origin 头（curl/原生客户端）放行；有 Origin 则必须 loopback，否则 403。
 
 **Files:**
+
 - Modify: `zotero-mcp-plugin/src/modules/authGuard.ts`（追加两个纯函数）
 - Modify: `zotero-mcp-plugin/src/modules/httpServer.ts:533`（PSK guard 之前插入）
 - Test: `zotero-mcp-plugin/test/authGuard.test.cjs`
@@ -163,9 +166,13 @@ MCP 规范要求 HTTP transport 校验 Origin。本插件是裸 nsIServerSocket�
 
 ```js
 test("extractOriginHeader finds the Origin header", () => {
-  const req = "POST /mcp HTTP/1.1\r\nHost: x\r\nOrigin: http://evil.example\r\n\r\n{}";
+  const req =
+    "POST /mcp HTTP/1.1\r\nHost: x\r\nOrigin: http://evil.example\r\n\r\n{}";
   assert.equal(extractOriginHeader(req), "http://evil.example");
-  assert.equal(extractOriginHeader("POST /mcp HTTP/1.1\r\nHost: x\r\n\r\n{}"), null);
+  assert.equal(
+    extractOriginHeader("POST /mcp HTTP/1.1\r\nHost: x\r\n\r\n{}"),
+    null,
+  );
 });
 
 test("isOriginAllowed: absent passes, loopback passes, others rejected", () => {
@@ -207,23 +214,26 @@ export function isOriginAllowed(origin: string | null): boolean {
 - [ ] **Step 4: 接入 httpServer.ts（`POST /mcp` 分支内、PSK 校验之前，即 `:534` 的 `if (method === "POST" && path === "/mcp") {` 后）**
 
 ```ts
-            const origin = extractOriginHeader(requestText);
-            if (!isOriginAllowed(origin)) {
-              const forbidden = {
-                status: 403,
-                statusText: "Forbidden",
-                headers: { "Content-Type": "application/json; charset=utf-8" },
-              };
-              const bodyStr = JSON.stringify({ error: "Forbidden: non-loopback Origin" });
-              const respHeaders =
-                this.buildHttpHeaders(forbidden, false) +
-                `Content-Length: ${getByteLength(bodyStr)}\r\n` +
-                "\r\n";
-              const resp = respHeaders + bodyStr;
-              output.write(resp, resp.length);
-              ztoolkit.log(`[HttpServer] 403 Forbidden on POST /mcp (Origin: ${origin})`, "warn");
-              return;
-            }
+const origin = extractOriginHeader(requestText);
+if (!isOriginAllowed(origin)) {
+  const forbidden = {
+    status: 403,
+    statusText: "Forbidden",
+    headers: { "Content-Type": "application/json; charset=utf-8" },
+  };
+  const bodyStr = JSON.stringify({ error: "Forbidden: non-loopback Origin" });
+  const respHeaders =
+    this.buildHttpHeaders(forbidden, false) +
+    `Content-Length: ${getByteLength(bodyStr)}\r\n` +
+    "\r\n";
+  const resp = respHeaders + bodyStr;
+  output.write(resp, resp.length);
+  ztoolkit.log(
+    `[HttpServer] 403 Forbidden on POST /mcp (Origin: ${origin})`,
+    "warn",
+  );
+  return;
+}
 ```
 
 同文件顶部 import 行补 `extractOriginHeader, isOriginAllowed`（与现有 `extractBearerToken, tokensMatch` 同一条 import）。
@@ -245,6 +255,7 @@ git commit -m "feat(security): validate Origin header on POST /mcp (MCP spec, DN
 现状硬编码 `'2024-11-05'`（`streamableMCPServer.ts:248` handleInitialize、`:2759` getStatus）。新版客户端（2025-06-18 起有 `MCP-Protocol-Version` header 语义）会产生行为分歧。照 ZotSeek：客户端版本在支持列表内则原样 echo，未知则回最新。
 
 **Files:**
+
 - Create: `zotero-mcp-plugin/src/modules/mcpProtocol.ts`
 - Modify: `zotero-mcp-plugin/src/modules/streamableMCPServer.ts:248,2759`
 - Test: `zotero-mcp-plugin/test/mcpProtocol.test.cjs`
@@ -273,7 +284,11 @@ test("negotiateProtocolVersion answers latest for unknown/absent", () => {
 /** Pure protocol helpers — no Zotero imports, unit-testable under Node. */
 
 /** Streamable HTTP protocol versions this server implements, oldest first. */
-export const SUPPORTED_PROTOCOL_VERSIONS = ["2024-11-05", "2025-03-26", "2025-06-18"] as const;
+export const SUPPORTED_PROTOCOL_VERSIONS = [
+  "2024-11-05",
+  "2025-03-26",
+  "2025-06-18",
+] as const;
 
 export const LATEST_PROTOCOL_VERSION =
   SUPPORTED_PROTOCOL_VERSIONS[SUPPORTED_PROTOCOL_VERSIONS.length - 1];
@@ -292,15 +307,15 @@ export function negotiateProtocolVersion(clientVersion: unknown): string {
 `handleInitialize`（`:248` 一带）改为：
 
 ```ts
-    return this.createResponse(request.id ?? null, {
-      protocolVersion: negotiateProtocolVersion(request.params?.protocolVersion),
-      capabilities: {
-        tools: {
-          listChanged: true,
-        },
-      },
-      serverInfo: this.serverInfo,
-    });
+return this.createResponse(request.id ?? null, {
+  protocolVersion: negotiateProtocolVersion(request.params?.protocolVersion),
+  capabilities: {
+    tools: {
+      listChanged: true,
+    },
+  },
+  serverInfo: this.serverInfo,
+});
 ```
 
 （顺手删掉 `logging: {}, prompts: {}, resources: {}` 三个空声明——过度声明会引导客户端发无效请求；`resources/list`/`prompts/list` 两个空实现 handler 保留作防御。）
@@ -319,6 +334,7 @@ git commit -m "feat(mcp): negotiate protocol version instead of hardcoding 2024-
 `runUserJavaScript` 现状两处硬伤（mcp-server-zotero-dev 对照发现）：(a) 无超时——`await new Promise(()=>{})` 或等一个不触发的 notifier 会把工具调用永久挂死；(b) 无限幅——`return await Zotero.Items.getAll(1)` 产出兆级 JSON 撑爆响应与上下文。另修 console shim 对象参数 `String(x)` 变 `[object Object]` 的信息丢失。
 
 **Files:**
+
 - Modify: `zotero-mcp-plugin/src/modules/evalTool.ts`（整文件重写，现 43 行）
 - Modify: `zotero-mcp-plugin/src/modules/streamableMCPServer.ts`（run_javascript 的 schema 加 `timeout_ms`、case 传参、description 加引导）
 - Test: `zotero-mcp-plugin/test/evalTool.test.cjs`
@@ -407,11 +423,15 @@ export async function runUserJavaScript(
   const scope: Record<string, any> = { ...globals, console: consoleShim };
   const names = Object.keys(scope);
   const values = names.map((n) => scope[n]);
-  const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor as any;
+  const AsyncFunction = Object.getPrototypeOf(async function () {})
+    .constructor as any;
 
   try {
     const fn = new AsyncFunction(...names, code);
-    const ms = Math.min(Math.max(Math.floor(timeoutMs) || DEFAULT_TIMEOUT_MS, 1), MAX_TIMEOUT_MS);
+    const ms = Math.min(
+      Math.max(Math.floor(timeoutMs) || DEFAULT_TIMEOUT_MS, 1),
+      MAX_TIMEOUT_MS,
+    );
     let timer: any;
     const timeout = new Promise<never>((_, reject) => {
       timer = setTimeout(() => reject(new EvalTimeout(ms)), ms);
@@ -451,7 +471,11 @@ export async function runUserJavaScript(
         },
       };
     }
-    return { result: null, logs, error: { message: e?.message ?? String(e), stack: e?.stack } };
+    return {
+      result: null,
+      logs,
+      error: { message: e?.message ?? String(e), stack: e?.stack },
+    };
   }
 }
 ```
@@ -472,7 +496,11 @@ run_javascript 的 inputSchema（`:1060-1085` 一带）`properties` 内追加：
 case 分支（`:1355-1365` 一带）改为：
 
 ```ts
-          result = await runUserJavaScript(args.code, { Zotero, ZoteroPane: pane, ztoolkit }, args.timeout_ms);
+result = await runUserJavaScript(
+  args.code,
+  { Zotero, ZoteroPane: pane, ztoolkit },
+  args.timeout_ms,
+);
 ```
 
 description 追加一句引导（mcp-server-zotero-dev `execute.ts:107-113` 的做法）：`Prefer a dedicated tool when one exists (search/write/collections). Long sweeps: pass timeout_ms.`
@@ -488,19 +516,26 @@ git commit -m "feat(eval): timeout with honest still-running warning + 100KB res
 
 ### Task 5: 补 tools/list 的 collection 写工具门禁过滤
 
-现状 `writeToolNames`（`streamableMCPServer.ts:1095-1097`）只含 4 个 write_* 工具，5 个 collection 写工具在 `write.enabled=false` 时仍出现在 tools/list（只在 call 时被拦）——工具列表对客户端撒谎。这是盘点基座时发现的自有 gap，与 Task 1 同属门禁一致性，顺手修。
+现状 `writeToolNames`（`streamableMCPServer.ts:1095-1097`）只含 4 个 write\_\* 工具，5 个 collection 写工具在 `write.enabled=false` 时仍出现在 tools/list（只在 call 时被拦）——工具列表对客户端撒谎。这是盘点基座时发现的自有 gap，与 Task 1 同属门禁一致性，顺手修。
 
 **Files:**
+
 - Modify: `zotero-mcp-plugin/src/modules/streamableMCPServer.ts:1095-1097`
 
 - [ ] **Step 1: 补全集合**
 
 ```ts
-    const writeToolNames = new Set([
-      'write_note', 'write_tag', 'write_metadata', 'write_item',
-      'create_collection', 'update_collection', 'delete_collection',
-      'add_items_to_collection', 'remove_items_from_collection',
-    ]);
+const writeToolNames = new Set([
+  "write_note",
+  "write_tag",
+  "write_metadata",
+  "write_item",
+  "create_collection",
+  "update_collection",
+  "delete_collection",
+  "add_items_to_collection",
+  "remove_items_from_collection",
+]);
 ```
 
 - [ ] **Step 2: 编译验证，Commit**
@@ -521,6 +556,7 @@ git commit -m "fix(mcp): hide collection write tools from tools/list when write.
 ZotSeek 的核心测试洞察：**套件挂在 Zotero 全局上，由 agent 经 run_javascript 触发**——这正是本插件天然具备的通道。套件用进程内 `fetch` 打自己的 `http://127.0.0.1:23120/mcp`，一份代码测全栈（httpServer 解析 → Origin → PSK → 协议分派 → 工具执行）。照抄两个关键细节：`newErrorsInLog`（跑套件前后 diff `Zotero.Debug` 输出，断言全过但偷偷报错也能被抓到）、server 未开/门禁未开时 skip 而非 fail。
 
 **Files:**
+
 - Create: `zotero-mcp-plugin/src/modules/selfTest.ts`
 - Modify: `zotero-mcp-plugin/src/hooks.ts`（startup 挂载、shutdown 卸载）
 
@@ -567,11 +603,17 @@ class SuiteApi {
       this.results.push({ name, status: "passed", ms: Date.now() - t0 });
     } catch (e: any) {
       const status = e instanceof SkipScenario ? "skipped" : "failed";
-      this.results.push({ name, status, error: e?.message ?? String(e), ms: Date.now() - t0 });
+      this.results.push({
+        name,
+        status,
+        error: e?.message ?? String(e),
+        ms: Date.now() - t0,
+      });
     }
   }
   assertEq(actual: any, expected: any, msg = ""): void {
-    const a = JSON.stringify(actual), b = JSON.stringify(expected);
+    const a = JSON.stringify(actual),
+      b = JSON.stringify(expected);
     if (a !== b) throw new Error(`${msg} expected ${b}, got ${a}`);
   }
   assertTrue(cond: any, msg = "assertTrue failed"): void {
@@ -584,7 +626,9 @@ class SuiteApi {
 
 function grabDebugLog(): string {
   try {
-    return (Zotero as any).Debug?.getConsoleViewerOutput?.()?.join?.("\n") ?? "";
+    return (
+      (Zotero as any).Debug?.getConsoleViewerOutput?.()?.join?.("\n") ?? ""
+    );
   } catch {
     return "";
   }
@@ -592,12 +636,17 @@ function grabDebugLog(): string {
 
 export async function runSelfTest(name: string): Promise<SuiteResult> {
   const fn = suites.get(name);
-  if (!fn) throw new Error(`unknown suite: ${name}; have: ${[...suites.keys()].join(", ")}`);
+  if (!fn)
+    throw new Error(
+      `unknown suite: ${name}; have: ${[...suites.keys()].join(", ")}`,
+    );
   const baseline = grabDebugLog();
   const api = new SuiteApi();
   await fn(api);
   const after = grabDebugLog();
-  const newLines = after.startsWith(baseline) ? after.slice(baseline.length) : after;
+  const newLines = after.startsWith(baseline)
+    ? after.slice(baseline.length)
+    : after;
   const newErrorsInLog = newLines
     .split("\n")
     .filter((l) => /\[(error|Error)\]|zotero-mcp.*error/i.test(l))
@@ -620,12 +669,18 @@ export function listSuites(): string[] {
 
 const PREF = "extensions.zotero.zotero-mcp-plugin.";
 
-async function mcpPost(body: any, opts: { token?: string | null; origin?: string } = {}): Promise<{ status: number; json: any }> {
+async function mcpPost(
+  body: any,
+  opts: { token?: string | null; origin?: string } = {},
+): Promise<{ status: number; json: any }> {
   const port = Number(Zotero.Prefs.get(PREF + "server.port", true)) || 23120;
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
-  const token = opts.token === undefined
-    ? String(Zotero.Prefs.get(PREF + "auth.token", true) || "")
-    : opts.token;
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
+  const token =
+    opts.token === undefined
+      ? String(Zotero.Prefs.get(PREF + "auth.token", true) || "")
+      : opts.token;
   if (token) headers["Authorization"] = `Bearer ${token}`;
   if (opts.origin) headers["Origin"] = opts.origin;
   const resp = await fetch(`http://127.0.0.1:${port}/mcp`, {
@@ -642,32 +697,59 @@ async function mcpPost(body: any, opts: { token?: string | null; origin?: string
   return { status: resp.status, json };
 }
 
-const rpc = (method: string, params: any = {}, id: number = 1) => ({ jsonrpc: "2.0", id, method, params });
+const rpc = (method: string, params: any = {}, id: number = 1) => ({
+  jsonrpc: "2.0",
+  id,
+  method,
+  params,
+});
 
 registerSuite("protocol", async (t) => {
   // Server must be running; otherwise skip everything.
-  const serverUp = await mcpPost(rpc("ping")).then(() => true).catch(() => false);
+  const serverUp = await mcpPost(rpc("ping"))
+    .then(() => true)
+    .catch(() => false);
   if (!serverUp) {
-    await t.scenario("server reachable", async () => t.skip("MCP server not running"));
+    await t.scenario("server reachable", async () =>
+      t.skip("MCP server not running"),
+    );
     return;
   }
 
   await t.scenario("initialize echoes known protocol version", async () => {
-    const r = await mcpPost(rpc("initialize", { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "selftest" } }));
+    const r = await mcpPost(
+      rpc("initialize", {
+        protocolVersion: "2024-11-05",
+        capabilities: {},
+        clientInfo: { name: "selftest" },
+      }),
+    );
     t.assertEq(r.json?.result?.protocolVersion, "2024-11-05");
   });
 
-  await t.scenario("initialize answers latest for unknown version", async () => {
-    const r = await mcpPost(rpc("initialize", { protocolVersion: "1999-01-01", capabilities: {}, clientInfo: { name: "selftest" } }));
-    t.assertEq(r.json?.result?.protocolVersion, "2025-06-18");
-  });
+  await t.scenario(
+    "initialize answers latest for unknown version",
+    async () => {
+      const r = await mcpPost(
+        rpc("initialize", {
+          protocolVersion: "1999-01-01",
+          capabilities: {},
+          clientInfo: { name: "selftest" },
+        }),
+      );
+      t.assertEq(r.json?.result?.protocolVersion, "2025-06-18");
+    },
+  );
 
-  await t.scenario("missing bearer token → 401 (when auth enabled)", async () => {
-    const authOn = Zotero.Prefs.get(PREF + "auth.enabled", true) !== false;
-    if (!authOn) t.skip("auth disabled");
-    const r = await mcpPost(rpc("ping"), { token: null });
-    t.assertEq(r.status, 401);
-  });
+  await t.scenario(
+    "missing bearer token → 401 (when auth enabled)",
+    async () => {
+      const authOn = Zotero.Prefs.get(PREF + "auth.enabled", true) !== false;
+      if (!authOn) t.skip("auth disabled");
+      const r = await mcpPost(rpc("ping"), { token: null });
+      t.assertEq(r.status, 401);
+    },
+  );
 
   await t.scenario("non-loopback Origin → 403", async () => {
     const r = await mcpPost(rpc("ping"), { origin: "http://evil.example" });
@@ -681,30 +763,54 @@ registerSuite("protocol", async (t) => {
   });
 
   await t.scenario("unknown tool → -32602", async () => {
-    const r = await mcpPost(rpc("tools/call", { name: "no_such_tool", arguments: {} }));
+    const r = await mcpPost(
+      rpc("tools/call", { name: "no_such_tool", arguments: {} }),
+    );
     t.assertEq(r.json?.error?.code, -32602);
   });
 
-  await t.scenario("tool execution failure → result.isError, not protocol error", async () => {
-    const r = await mcpPost(rpc("tools/call", { name: "get_item_details", arguments: { itemKey: "NOSUCHKEY" } }));
-    t.assertEq(r.status, 200);
-    t.assertTrue(!r.json?.error, "must not be a JSON-RPC error");
-    t.assertEq(r.json?.result?.isError, true);
-  });
+  await t.scenario(
+    "tool execution failure → result.isError, not protocol error",
+    async () => {
+      const r = await mcpPost(
+        rpc("tools/call", {
+          name: "get_item_details",
+          arguments: { itemKey: "NOSUCHKEY" },
+        }),
+      );
+      t.assertEq(r.status, 200);
+      t.assertTrue(!r.json?.error, "must not be a JSON-RPC error");
+      t.assertEq(r.json?.result?.isError, true);
+    },
+  );
 
-  await t.scenario("tools/list hides collection write tools when write disabled", async () => {
-    const writeOn = Zotero.Prefs.get(PREF + "write.enabled", true) === true;
-    if (writeOn) t.skip("write enabled on this profile");
-    const r = await mcpPost(rpc("tools/list"));
-    const names = (r.json?.result?.tools ?? []).map((x: any) => x.name);
-    t.assertTrue(!names.includes("create_collection"), "create_collection must be hidden");
-    t.assertTrue(!names.includes("delete_collection"), "delete_collection must be hidden");
-  });
+  await t.scenario(
+    "tools/list hides collection write tools when write disabled",
+    async () => {
+      const writeOn = Zotero.Prefs.get(PREF + "write.enabled", true) === true;
+      if (writeOn) t.skip("write enabled on this profile");
+      const r = await mcpPost(rpc("tools/list"));
+      const names = (r.json?.result?.tools ?? []).map((x: any) => x.name);
+      t.assertTrue(
+        !names.includes("create_collection"),
+        "create_collection must be hidden",
+      );
+      t.assertTrue(
+        !names.includes("delete_collection"),
+        "delete_collection must be hidden",
+      );
+    },
+  );
 
   await t.scenario("run_javascript times out honestly", async () => {
     const evalOn = Zotero.Prefs.get(PREF + "eval.enabled", true) === true;
     if (!evalOn) t.skip("eval disabled");
-    const r = await mcpPost(rpc("tools/call", { name: "run_javascript", arguments: { code: "await new Promise(() => {});", timeout_ms: 1500 } }));
+    const r = await mcpPost(
+      rpc("tools/call", {
+        name: "run_javascript",
+        arguments: { code: "await new Promise(() => {});", timeout_ms: 1500 },
+      }),
+    );
     const payload = JSON.parse(r.json?.result?.content?.[0]?.text ?? "{}");
     t.assertEq(payload.timedOut, true);
   });
@@ -756,13 +862,14 @@ Expected: `failed: 0`；`newErrorsInLog` 为空数组；eval/write 关闭的场�
 mcp-server-zotero-dev 证明了 `AddonManager` 的 `addon.reload()` / `getInstallForURL()` 在 Zotero 内可用（`plugins.ts:68-126, 277-316`），且 **getInstallForURL 吃任意 http(s) URL**。据此把"改代码 → 手动拷 xpi → 手动装"变成一次工具调用。门禁 `eval.enabled`（装任意 XPI = 任意代码执行，信任级别与 run_javascript 相同）。自举坑：reload/升级**本插件自己**会杀掉正在服务请求的 server——必须先回响应再延迟执行。
 
 **Files:**
+
 - Create: `zotero-mcp-plugin/src/modules/devTools.ts`
 - Modify: `zotero-mcp-plugin/src/modules/streamableMCPServer.ts`（2 个工具注册 + case + eval 门禁）
 
 - [ ] **Step 1: 真机验证 API 形状（经 run_javascript）**
 
 ```
-run_javascript: 
+run_javascript:
 const { AddonManager } = ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs");
 const all = await AddonManager.getAllAddons();
 return all.filter(a => a.id.includes("zotero-mcp") || a.id.includes("mcp")).map(a => ({ id: a.id, version: a.version, canReload: typeof a.reload }));
@@ -780,10 +887,15 @@ Expected: 返回本插件条目，`canReload: "function"`。若 `importESModule`
  */
 
 function getAddonManager(): any {
-  return ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs").AddonManager;
+  return ChromeUtils.importESModule(
+    "resource://gre/modules/AddonManager.sys.mjs",
+  ).AddonManager;
 }
 
-export async function reloadPlugin(addonId: string | undefined, selfId: string): Promise<any> {
+export async function reloadPlugin(
+  addonId: string | undefined,
+  selfId: string,
+): Promise<any> {
   const AddonManager = getAddonManager();
   let addon: any;
   if (addonId) {
@@ -792,7 +904,9 @@ export async function reloadPlugin(addonId: string | undefined, selfId: string):
   } else {
     const all = await AddonManager.getAllAddons();
     const dev = all.filter(
-      (a: any) => a.temporarilyInstalled || /build|dist|scaffold/i.test(a.getResourceURI?.()?.spec || ""),
+      (a: any) =>
+        a.temporarilyInstalled ||
+        /build|dist|scaffold/i.test(a.getResourceURI?.()?.spec || ""),
     );
     if (dev.length !== 1) {
       return {
@@ -804,15 +918,31 @@ export async function reloadPlugin(addonId: string | undefined, selfId: string):
   }
   if (addon.id === selfId) {
     // Reloading ourselves kills this server mid-response: reply first, reload after.
-    setTimeout(() => addon.reload().catch((e: any) => ztoolkit.log(`[devTools] self-reload failed: ${e}`)), 500);
-    return { scheduled: true, addonId: addon.id, note: "Self-reload in 500ms; this connection will drop briefly." };
+    setTimeout(
+      () =>
+        addon
+          .reload()
+          .catch((e: any) =>
+            ztoolkit.log(`[devTools] self-reload failed: ${e}`),
+          ),
+      500,
+    );
+    return {
+      scheduled: true,
+      addonId: addon.id,
+      note: "Self-reload in 500ms; this connection will drop briefly.",
+    };
   }
   await addon.reload();
   return { reloaded: addon.id, version: addon.version };
 }
 
-export async function installPluginFromUrl(url: string, selfId: string): Promise<any> {
-  if (!/^(https?|file):\/\//i.test(url)) return { error: "URL must be http(s):// or file://" };
+export async function installPluginFromUrl(
+  url: string,
+  selfId: string,
+): Promise<any> {
+  if (!/^(https?|file):\/\//i.test(url))
+    return { error: "URL must be http(s):// or file://" };
   const AddonManager = getAddonManager();
   const install = await AddonManager.getInstallForURL(url);
   const isSelf = async () => {
@@ -821,10 +951,18 @@ export async function installPluginFromUrl(url: string, selfId: string): Promise
   };
   if (await isSelf()) {
     setTimeout(
-      () => install.install().catch((e: any) => ztoolkit.log(`[devTools] self-install failed: ${e}`)),
+      () =>
+        install
+          .install()
+          .catch((e: any) =>
+            ztoolkit.log(`[devTools] self-install failed: ${e}`),
+          ),
       500,
     );
-    return { scheduled: true, note: "Self-upgrade in 500ms; reconnect and verify version via /mcp/status." };
+    return {
+      scheduled: true,
+      note: "Self-upgrade in 500ms; reconnect and verify version via /mcp/status.",
+    };
   }
   await install.install();
   return { installed: install.addon?.id, version: install.addon?.version };
@@ -864,10 +1002,14 @@ tools 数组追加（放 run_javascript 定义旁）：
 tools/list 的 eval 过滤（`:1102-1106`）改为集合判断：
 
 ```ts
-    const evalToolNames = new Set(['run_javascript', 'reload_plugin', 'install_plugin_from_url']);
-    if (evalEnabled !== true) {
-      finalTools = finalTools.filter((t: any) => !evalToolNames.has(t.name));
-    }
+const evalToolNames = new Set([
+  "run_javascript",
+  "reload_plugin",
+  "install_plugin_from_url",
+]);
+if (evalEnabled !== true) {
+  finalTools = finalTools.filter((t: any) => !evalToolNames.has(t.name));
+}
 ```
 
 handleToolCall 加 case。门禁判断**照 run_javascript 现有 case 的内联写法**（`Zotero.Prefs.get('...eval.enabled', true) !== true` 时拒绝），拒绝动作改为 `throw new Error("Dev tools are disabled. Enable 'Run JavaScript' in Zotero Settings → MCP Server.")`——由 Task 1 的 catch 包成 isError：
@@ -894,18 +1036,22 @@ handleToolCall 加 case。门禁判断**照 run_javascript 现有 case 的内联
 - [ ] **Step 4: self-test 场景（selfTest.ts 的 protocol 套件追加）**
 
 ```ts
-  await t.scenario("dev tools hidden when eval disabled", async () => {
-    const evalOn = Zotero.Prefs.get(PREF + "eval.enabled", true) === true;
-    if (evalOn) t.skip("eval enabled on this profile");
-    const r = await mcpPost(rpc("tools/list"));
-    const names = (r.json?.result?.tools ?? []).map((x: any) => x.name);
-    t.assertTrue(!names.includes("reload_plugin") && !names.includes("install_plugin_from_url"));
-  });
+await t.scenario("dev tools hidden when eval disabled", async () => {
+  const evalOn = Zotero.Prefs.get(PREF + "eval.enabled", true) === true;
+  if (evalOn) t.skip("eval enabled on this profile");
+  const r = await mcpPost(rpc("tools/list"));
+  const names = (r.json?.result?.tools ?? []).map((x: any) => x.name);
+  t.assertTrue(
+    !names.includes("reload_plugin") &&
+      !names.includes("install_plugin_from_url"),
+  );
+});
 ```
 
 - [ ] **Step 5: 编译 + 构建 + 手动部署（第二次也是最后第二次），真机冒烟**
 
 Zotero 端开 `eval.enabled` 后，依次调：
+
 1. `reload_plugin {}` → 期望 `scheduled: true`（自举路径）或明确的 candidates 报错
 2. 本机：`npm run build`，再用 `deploy-live.mjs` 部署
 3. `install_plugin_from_url {"url": "http://127.0.0.1:8899/zotero-mcp-plugin.xpi"}` → 断连片刻后 `curl http://127.0.0.1:23120/mcp/status` 确认版本
@@ -924,6 +1070,7 @@ git commit -m "feat(dev): reload_plugin + install_plugin_from_url — one-call r
 ## Phase 3：学术工具面（54yyyu 语义 × 进程内原生实现）
 
 本 Phase 共同模式（每个 task 重复这三件事，不再逐条展开）：
+
 1. **注册**：tools 数组加 schema、handleToolCall 加 case、写类工具进 `writeToolNames`（Task 5 的集合）并在 case 内查 `write.enabled`（照 collection 写工具现有写法，拒绝时 throw 让 catch 包 isError）
 2. **真机验证前置**：涉及未验证 Zotero 内部 API 的 task，第一步一律用 run_javascript 探明 API 形状再写实现
 3. **每 task 收尾**：向 selfTest 加至少 1 个场景 → `npm run build` → `install_plugin_from_url` 部署 → 跑套件 → commit
@@ -935,6 +1082,7 @@ git commit -m "feat(dev): reload_plugin + install_plugin_from_url — one-call r
 54yyyu 用 CrossRef/arXiv/OpenLibrary 手写三套解析（~600 行）；进程内直接用 Zotero 自己的 "Add Item by Identifier" 引擎（`Zotero.Translate.Search`），translator 生态自动覆盖全部标识符类型。保留 54yyyu 的 `if_exists` 幂等语义与"先解析验证、后产生副作用"纪律。PDF 获取用 Zotero 内置 `Zotero.Attachments.addAvailablePDF`（内置 resolver 即 Unpaywall 级联的官方实现，替代 54yyyu 的四源手写）。
 
 **Files:**
+
 - Create: `zotero-mcp-plugin/src/modules/importService.ts`
 - Modify: `zotero-mcp-plugin/src/modules/streamableMCPServer.ts`（注册三件套）
 
@@ -965,12 +1113,20 @@ export function normalizeStringList(v: unknown): string[] {
     try {
       const arr = JSON.parse(s);
       if (Array.isArray(arr)) return arr.map(String).filter(Boolean);
-    } catch { /* fall through */ }
+    } catch {
+      /* fall through */
+    }
   }
-  return s.split(",").map((x) => x.trim()).filter(Boolean);
+  return s
+    .split(",")
+    .map((x) => x.trim())
+    .filter(Boolean);
 }
 
-async function findExistingByIdentifier(libraryID: number, identifier: Record<string, string>): Promise<any | null> {
+async function findExistingByIdentifier(
+  libraryID: number,
+  identifier: Record<string, string>,
+): Promise<any | null> {
   const s = new Zotero.Search();
   s.libraryID = libraryID;
   if (identifier.DOI) {
@@ -996,8 +1152,13 @@ export async function importByIdentifier(opts: {
   if_exists?: "skip" | "duplicate";
   fetch_pdf?: boolean;
 }): Promise<any> {
-  const found = Zotero.Utilities.Internal.extractIdentifiers(String(opts.identifier || ""));
-  if (!found.length) return { error: `No DOI/ISBN/arXiv/PMID recognized in: ${opts.identifier}` };
+  const found = Zotero.Utilities.Internal.extractIdentifiers(
+    String(opts.identifier || ""),
+  );
+  if (!found.length)
+    return {
+      error: `No DOI/ISBN/arXiv/PMID recognized in: ${opts.identifier}`,
+    };
   const identifier = found[0];
 
   // Resolve collections BEFORE any side effect — bad specs must fail early (54yyyu discipline).
@@ -1005,21 +1166,30 @@ export async function importByIdentifier(opts: {
   const collectionIDs: number[] = [];
   for (const key of collectionKeys) {
     const cid = Zotero.Collections.getIDFromLibraryAndKey(opts.libraryID, key);
-    if (!cid) return { error: `Collection not found in library ${opts.libraryID}: ${key}` };
+    if (!cid)
+      return {
+        error: `Collection not found in library ${opts.libraryID}: ${key}`,
+      };
     collectionIDs.push(cid);
   }
 
   if ((opts.if_exists ?? "skip") === "skip") {
     const existing = await findExistingByIdentifier(opts.libraryID, identifier);
     if (existing) {
-      return { skipped: true, reason: "already in library", itemKey: existing.key, title: existing.getField("title") };
+      return {
+        skipped: true,
+        reason: "already in library",
+        itemKey: existing.key,
+        title: existing.getField("title"),
+      };
     }
   }
 
   const translate = new Zotero.Translate.Search();
   translate.setIdentifier(identifier);
   const translators = await translate.getTranslators();
-  if (!translators.length) return { error: `No translator resolves ${JSON.stringify(identifier)}` };
+  if (!translators.length)
+    return { error: `No translator resolves ${JSON.stringify(identifier)}` };
   translate.setTranslator(translators);
   const items: any[] = await translate.translate({
     libraryID: opts.libraryID,
@@ -1041,7 +1211,11 @@ export async function importByIdentifier(opts: {
       const att = await Zotero.Attachments.addAvailablePDF(item);
       pdf = { attempted: true, attached: !!att, attachmentKey: att?.key };
     } catch (e: any) {
-      pdf = { attempted: true, attached: false, error: e?.message ?? String(e) };
+      pdf = {
+        attempted: true,
+        attached: false,
+        error: e?.message ?? String(e),
+      };
     }
   }
 
@@ -1102,15 +1276,27 @@ case（写门禁照 collection 写工具现有内联写法，`write.enabled !== 
 - [ ] **Step 4: self-test 场景（write 开启的 profile 上跑；否则 skip）**
 
 ```ts
-  await t.scenario("import_by_identifier is idempotent (skip on second run)", async () => {
+await t.scenario(
+  "import_by_identifier is idempotent (skip on second run)",
+  async () => {
     const writeOn = Zotero.Prefs.get(PREF + "write.enabled", true) === true;
     if (!writeOn) t.skip("write disabled");
-    const call = () => mcpPost(rpc("tools/call", { name: "import_by_identifier", arguments: { identifier: "10.1038/nature14539" } }));
+    const call = () =>
+      mcpPost(
+        rpc("tools/call", {
+          name: "import_by_identifier",
+          arguments: { identifier: "10.1038/nature14539" },
+        }),
+      );
     const first = JSON.parse((await call()).json.result.content[0].text);
     const second = JSON.parse((await call()).json.result.content[0].text);
-    t.assertTrue(first.imported === true || first.skipped === true, "first call lands or finds existing");
+    t.assertTrue(
+      first.imported === true || first.skipped === true,
+      "first call lands or finds existing",
+    );
     t.assertEq(second.skipped, true, "second call must skip");
-  });
+  },
+);
 ```
 
 （测试身份用 10.1038/nature14539——LeCun 深度学习综述，与用户库主题相关不算垃圾数据；跑完可留库。）
@@ -1127,16 +1313,23 @@ git commit -m "feat(tools): import_by_identifier via Zotero.Translate.Search wit
 54yyyu 的 `library_coverage`（审计）+ `add_by_doi` 的 OA 级联（补齐），进程内合成一个工具：`action=report`（只读，无门禁）列出缺 PDF 条目；`action=fetch`（写门禁）对缺 PDF 条目逐个跑 `Zotero.Attachments.addAvailablePDF` 并逐项报告。
 
 **Files:**
+
 - Modify: `zotero-mcp-plugin/src/modules/importService.ts`（追加）
 - Modify: `zotero-mcp-plugin/src/modules/streamableMCPServer.ts`（注册三件套）
 
 - [ ] **Step 1: 实现（importService.ts 追加）**
 
 ```ts
-async function resolveScopeItems(libraryID: number, collectionKey?: string): Promise<any[]> {
+async function resolveScopeItems(
+  libraryID: number,
+  collectionKey?: string,
+): Promise<any[]> {
   let items: any[];
   if (collectionKey) {
-    const cid = Zotero.Collections.getIDFromLibraryAndKey(libraryID, collectionKey);
+    const cid = Zotero.Collections.getIDFromLibraryAndKey(
+      libraryID,
+      collectionKey,
+    );
     if (!cid) throw new Error(`Collection not found: ${collectionKey}`);
     const coll = await Zotero.Collections.getAsync(cid);
     items = coll.getChildItems();
@@ -1191,10 +1384,18 @@ export async function findMissingPdfs(opts: {
       const att = await Zotero.Attachments.addAvailablePDF(it);
       results.push({ itemKey: it.key, attached: !!att });
     } catch (e: any) {
-      results.push({ itemKey: it.key, attached: false, error: e?.message ?? String(e) });
+      results.push({
+        itemKey: it.key,
+        attached: false,
+        error: e?.message ?? String(e),
+      });
     }
   }
-  return { ...summary, fetched: results.filter((r) => r.attached).length, results };
+  return {
+    ...summary,
+    fetched: results.filter((r) => r.attached).length,
+    results,
+  };
 }
 ```
 
@@ -1223,12 +1424,19 @@ case：仅当 `args?.action === 'fetch'` 时做内联写门禁检查（照 Task 
 - [ ] **Step 3: self-test 场景**
 
 ```ts
-  await t.scenario("find_missing_pdfs reports coverage", async () => {
-    const r = await mcpPost(rpc("tools/call", { name: "find_missing_pdfs", arguments: { action: "report", limit: 5 } }));
-    const payload = JSON.parse(r.json.result.content[0].text);
-    t.assertTrue(typeof payload.regularItems === "number" && payload.regularItems >= 0);
-    t.assertEq(payload.withPdf + payload.missingPdf, payload.regularItems);
-  });
+await t.scenario("find_missing_pdfs reports coverage", async () => {
+  const r = await mcpPost(
+    rpc("tools/call", {
+      name: "find_missing_pdfs",
+      arguments: { action: "report", limit: 5 },
+    }),
+  );
+  const payload = JSON.parse(r.json.result.content[0].text);
+  t.assertTrue(
+    typeof payload.regularItems === "number" && payload.regularItems >= 0,
+  );
+  t.assertEq(payload.withPdf + payload.missingPdf, payload.regularItems);
+});
 ```
 
 - [ ] **Step 4: 编译 + 部署 + 跑套件 + Commit**
@@ -1242,6 +1450,7 @@ git commit -am "feat(tools): find_missing_pdfs — coverage audit + OA auto-fetc
 54yyyu 调研确认 scite 两个端点免 key 可用；"引用前查撤稿"是现有 28 工具完全没有的学术安全能力。已知坑照抄：响应把 DOI key 转小写（小写索引匹配）、无 DOI 条目静默跳过并计数、网络失败整体报"稍后再试"而非部分结果。
 
 **Files:**
+
 - Create: `zotero-mcp-plugin/src/modules/scholarlyService.ts`
 - Modify: `zotero-mcp-plugin/src/modules/streamableMCPServer.ts`（注册三件套）
 
@@ -1260,7 +1469,10 @@ git commit -am "feat(tools): find_missing_pdfs — coverage audit + OA auto-fetc
 
 const SCITE_BATCH = 500;
 
-async function collectScopeDois(libraryID: number, opts: { collectionKey?: string; tag?: string; itemKeys?: string[] }): Promise<{ dois: Map<string, any>; noDoi: number }> {
+async function collectScopeDois(
+  libraryID: number,
+  opts: { collectionKey?: string; tag?: string; itemKeys?: string[] },
+): Promise<{ dois: Map<string, any>; noDoi: number }> {
   let items: any[];
   if (opts.itemKeys?.length) {
     items = [];
@@ -1269,7 +1481,10 @@ async function collectScopeDois(libraryID: number, opts: { collectionKey?: strin
       if (id) items.push(await Zotero.Items.getAsync(id));
     }
   } else if (opts.collectionKey) {
-    const cid = Zotero.Collections.getIDFromLibraryAndKey(libraryID, opts.collectionKey);
+    const cid = Zotero.Collections.getIDFromLibraryAndKey(
+      libraryID,
+      opts.collectionKey,
+    );
     if (!cid) throw new Error(`Collection not found: ${opts.collectionKey}`);
     items = (await Zotero.Collections.getAsync(cid)).getChildItems();
   } else {
@@ -1277,7 +1492,14 @@ async function collectScopeDois(libraryID: number, opts: { collectionKey?: strin
     items = await Zotero.Items.getAsync(ids);
   }
   const regular = items.filter((it: any) => it.isRegularItem());
-  if (opts.tag) regular.splice(0, regular.length, ...regular.filter((it: any) => it.getTags().some((t: any) => t.tag === opts.tag)));
+  if (opts.tag)
+    regular.splice(
+      0,
+      regular.length,
+      ...regular.filter((it: any) =>
+        it.getTags().some((t: any) => t.tag === opts.tag),
+      ),
+    );
 
   const dois = new Map<string, any>(); // lowercase DOI -> item (scite lowercases DOI keys in responses)
   let noDoi = 0;
@@ -1311,7 +1533,10 @@ export async function checkRetractions(opts: {
         timeout: 30000,
       });
     } catch (e: any) {
-      return { error: `scite.ai unreachable (${e?.message ?? e}); try again later`, checkedSoFar: i };
+      return {
+        error: `scite.ai unreachable (${e?.message ?? e}); try again later`,
+        checkedSoFar: i,
+      };
     }
     const papers = resp.response?.papers ?? resp.response ?? {};
     for (const [doiLower, paper] of Object.entries<any>(papers)) {
@@ -1322,7 +1547,10 @@ export async function checkRetractions(opts: {
         itemKey: item?.key,
         title: item?.getField?.("title"),
         doi: doiLower,
-        notices: notices.map((n: any) => ({ type: n.type ?? n.status, date: n.date ?? null })),
+        notices: notices.map((n: any) => ({
+          type: n.type ?? n.status,
+          date: n.date ?? null,
+        })),
       });
     }
   }
@@ -1353,12 +1581,17 @@ case 里对 `itemKeys` 过 `normalizeStringList`（从 importService import）�
 - [ ] **Step 4: self-test 场景**（外呼类：网络不可达时 skip 而非 fail）
 
 ```ts
-  await t.scenario("check_retractions runs on a tiny scope", async () => {
-    const r = await mcpPost(rpc("tools/call", { name: "check_retractions", arguments: { itemKeys: "NOSUCHKEY1" } }));
-    const payload = JSON.parse(r.json.result.content[0].text);
-    if (payload.error?.includes("unreachable")) t.skip("scite unreachable");
-    t.assertEq(payload.checked, 0);
-  });
+await t.scenario("check_retractions runs on a tiny scope", async () => {
+  const r = await mcpPost(
+    rpc("tools/call", {
+      name: "check_retractions",
+      arguments: { itemKeys: "NOSUCHKEY1" },
+    }),
+  );
+  const payload = JSON.parse(r.json.result.content[0].text);
+  if (payload.error?.includes("unreachable")) t.skip("scite unreachable");
+  t.assertEq(payload.checked, 0);
+});
 ```
 
 - [ ] **Step 5: 编译 + 部署 + 真机冒烟（用户库跑一次全库 check）+ Commit**
@@ -1373,6 +1606,7 @@ git commit -m "feat(tools): check_retractions via keyless scite.ai editorial not
 54yyyu 的 discovery 工具：沿引文图找"该文引用的 / 引用该文的"论文，每条标注**是否已在库中**（发现→查重→`import_by_identifier` 补库的闭环）。OpenAlex 免 key。
 
 **Files:**
+
 - Modify: `zotero-mcp-plugin/src/modules/scholarlyService.ts`(追加)
 - Modify: `zotero-mcp-plugin/src/modules/streamableMCPServer.ts`（注册三件套）
 
@@ -1403,9 +1637,14 @@ export async function findRelatedPapers(opts: {
 }): Promise<any> {
   let doi = String(opts.doi || "").trim();
   if (!doi && opts.itemKey) {
-    const id = Zotero.Items.getIDFromLibraryAndKey(opts.libraryID, opts.itemKey);
+    const id = Zotero.Items.getIDFromLibraryAndKey(
+      opts.libraryID,
+      opts.itemKey,
+    );
     if (!id) return { error: `Item not found: ${opts.itemKey}` };
-    doi = String((await Zotero.Items.getAsync(id)).getField("DOI") || "").trim();
+    doi = String(
+      (await Zotero.Items.getAsync(id)).getField("DOI") || "",
+    ).trim();
   }
   if (!doi) return { error: "Provide doi or an itemKey whose item has a DOI" };
 
@@ -1420,14 +1659,20 @@ export async function findRelatedPapers(opts: {
   const direction = opts.direction ?? "citations";
   let related: any[] = [];
   if (direction === "references") {
-    const refIds: string[] = (work.referenced_works ?? []).slice(0, limit).map((u: string) => u.split("/").pop());
+    const refIds: string[] = (work.referenced_works ?? [])
+      .slice(0, limit)
+      .map((u: string) => u.split("/").pop());
     if (refIds.length) {
-      const page = await openAlexGet(`/works?filter=openalex_id:${refIds.join("|")}&per-page=${limit}`);
+      const page = await openAlexGet(
+        `/works?filter=openalex_id:${refIds.join("|")}&per-page=${limit}`,
+      );
       related = page.results ?? [];
     }
   } else {
     const workId = String(work.id).split("/").pop();
-    const page = await openAlexGet(`/works?filter=cites:${workId}&sort=cited_by_count:desc&per-page=${limit}`);
+    const page = await openAlexGet(
+      `/works?filter=cites:${workId}&sort=cited_by_count:desc&per-page=${limit}`,
+    );
     related = page.results ?? [];
   }
 
@@ -1436,7 +1681,9 @@ export async function findRelatedPapers(opts: {
   const ids = await Zotero.Items.getAllIDs(opts.libraryID);
   for (const it of await Zotero.Items.getAsync(ids)) {
     if (!it.isRegularItem()) continue;
-    const d = String(it.getField("DOI") || "").trim().toLowerCase();
+    const d = String(it.getField("DOI") || "")
+      .trim()
+      .toLowerCase();
     if (d) libraryDois.add(d);
   }
 
@@ -1479,12 +1726,20 @@ export async function findRelatedPapers(opts: {
 - [ ] **Step 3: self-test 场景（网络不可达 skip）+ 编译 + 部署 + Commit**
 
 ```ts
-  await t.scenario("find_related_papers annotates inLibrary", async () => {
-    const r = await mcpPost(rpc("tools/call", { name: "find_related_papers", arguments: { doi: "10.1038/nature14539", limit: 3 } }));
-    const payload = JSON.parse(r.json.result.content[0].text);
-    if (payload.error) t.skip(`openalex: ${payload.error}`);
-    t.assertTrue(Array.isArray(payload.results) && payload.results.every((x: any) => typeof x.inLibrary === "boolean"));
-  });
+await t.scenario("find_related_papers annotates inLibrary", async () => {
+  const r = await mcpPost(
+    rpc("tools/call", {
+      name: "find_related_papers",
+      arguments: { doi: "10.1038/nature14539", limit: 3 },
+    }),
+  );
+  const payload = JSON.parse(r.json.result.content[0].text);
+  if (payload.error) t.skip(`openalex: ${payload.error}`);
+  t.assertTrue(
+    Array.isArray(payload.results) &&
+      payload.results.every((x: any) => typeof x.inLibrary === "boolean"),
+  );
+});
 ```
 
 ```bash
@@ -1496,6 +1751,7 @@ git commit -am "feat(tools): find_related_papers via OpenAlex citation graph wit
 54yyyu 里评估为"性价比极高"的一项：dev 已有注释原料（get/search_annotations），缺的是**跨文献按论文分组的一次性综述原料包**。输出格式照抄 54yyyu `synthesis.py`：统计行 → `## 论文标题` → Highlights（`- 高亮 — *评论*`）→ Notes（截 400 字符）→ 尾部综合提示。进程内实现就是一次聚合查询。
 
 **Files:**
+
 - Create: `zotero-mcp-plugin/src/modules/synthesisService.ts`
 - Modify: `zotero-mcp-plugin/src/modules/streamableMCPServer.ts`（注册三件套）
 
@@ -1505,7 +1761,10 @@ git commit -am "feat(tools): find_related_papers via OpenAlex citation graph wit
 /** Cross-item annotation synthesis: one markdown bundle grouped by paper (54yyyu synthesis.py format). */
 
 function stripHtml(html: string): string {
-  return String(html).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  return String(html)
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 export async function synthesizeAnnotations(opts: {
@@ -1523,7 +1782,10 @@ export async function synthesizeAnnotations(opts: {
       if (id) items.push(await Zotero.Items.getAsync(id));
     }
   } else if (opts.collectionKey) {
-    const cid = Zotero.Collections.getIDFromLibraryAndKey(opts.libraryID, opts.collectionKey);
+    const cid = Zotero.Collections.getIDFromLibraryAndKey(
+      opts.libraryID,
+      opts.collectionKey,
+    );
     if (!cid) throw new Error(`Collection not found: ${opts.collectionKey}`);
     items = (await Zotero.Collections.getAsync(cid)).getChildItems();
   } else if (opts.tag) {
@@ -1532,11 +1794,14 @@ export async function synthesizeAnnotations(opts: {
     s.addCondition("tag", "is", opts.tag);
     items = await Zotero.Items.getAsync(await s.search());
   } else {
-    throw new Error("Provide collectionKey, tag, or itemKeys — whole-library synthesis would flood the context");
+    throw new Error(
+      "Provide collectionKey, tag, or itemKeys — whole-library synthesis would flood the context",
+    );
   }
 
   const excerpt = Math.min(opts.noteExcerptChars ?? 400, 2000);
-  let totalHighlights = 0, totalNotes = 0;
+  let totalHighlights = 0,
+    totalNotes = 0;
   const sections: string[] = [];
 
   for (const item of items.filter((it) => it.isRegularItem())) {
@@ -1544,7 +1809,8 @@ export async function synthesizeAnnotations(opts: {
     for (const attId of item.getAttachments()) {
       const att = Zotero.Items.get(attId);
       if (!att?.isAttachment?.()) continue;
-      const anns: any[] = typeof att.getAnnotations === "function" ? att.getAnnotations() : [];
+      const anns: any[] =
+        typeof att.getAnnotations === "function" ? att.getAnnotations() : [];
       for (const a of anns) {
         const text = String(a.annotationText || "").trim();
         const comment = String(a.annotationComment || "").trim();
@@ -1556,20 +1822,29 @@ export async function synthesizeAnnotations(opts: {
     for (const noteId of item.getNotes()) {
       const note = Zotero.Items.get(noteId);
       const text = stripHtml(note.getNote());
-      if (text) notes.push(`- ${text.slice(0, excerpt)}${text.length > excerpt ? "…" : ""}`);
+      if (text)
+        notes.push(
+          `- ${text.slice(0, excerpt)}${text.length > excerpt ? "…" : ""}`,
+        );
     }
     if (!highlights.length && !notes.length) continue;
     totalHighlights += highlights.length;
     totalNotes += notes.length;
     const parts = [`## ${item.getField("title")}`];
-    if (highlights.length) parts.push(`**Highlights:**\n${highlights.join("\n")}`);
+    if (highlights.length)
+      parts.push(`**Highlights:**\n${highlights.join("\n")}`);
     if (notes.length) parts.push(`**Notes:**\n${notes.join("\n")}`);
     sections.push(parts.join("\n\n"));
   }
 
   const header = `**${sections.length} papers, ${totalHighlights} highlights, ${totalNotes} notes**`;
   const footer = `---\nYou can now synthesize themes, agreements, and contradictions across these papers.`;
-  return { markdown: [header, ...sections, footer].join("\n\n"), papers: sections.length, highlights: totalHighlights, notes: totalNotes };
+  return {
+    markdown: [header, ...sections, footer].join("\n\n"),
+    papers: sections.length,
+    highlights: totalHighlights,
+    notes: totalNotes,
+  };
 }
 ```
 
@@ -1597,10 +1872,12 @@ case 里 `itemKeys` 过 `normalizeStringList`。
 - [ ] **Step 3: self-test 场景 + 编译 + 部署 + Commit**
 
 ```ts
-  await t.scenario("synthesize_annotations requires a scope", async () => {
-    const r = await mcpPost(rpc("tools/call", { name: "synthesize_annotations", arguments: {} }));
-    t.assertEq(r.json?.result?.isError, true);
-  });
+await t.scenario("synthesize_annotations requires a scope", async () => {
+  const r = await mcpPost(
+    rpc("tools/call", { name: "synthesize_annotations", arguments: {} }),
+  );
+  t.assertEq(r.json?.result?.isError, true);
+});
 ```
 
 ```bash
@@ -1613,6 +1890,7 @@ git commit -m "feat(tools): synthesize_annotations — per-paper markdown bundle
 54yyyu 语义（两段式 + 三件安全套：**默认 dry-run、confirm 显式执行、进回收站不硬删**），实现换 Zotero 原生：`Zotero.Duplicates` 找重（duplicates 视图同款引擎，比 54yyyu 的 O(n²) title 归一化强）、`Zotero.Items.merge` 合并（正确保留 relations/tags/collections，被并项自动进 trash）。
 
 **Files:**
+
 - Create: `zotero-mcp-plugin/src/modules/maintenanceService.ts`
 - Modify: `zotero-mcp-plugin/src/modules/streamableMCPServer.ts`（注册三件套）
 
@@ -1632,7 +1910,10 @@ Expected: `hasMerge: "function"`；记录 `Zotero.Duplicates` 的分组方法名
 ```ts
 /** Duplicate detection + merge on Zotero's native engines. Merge semantics follow 54yyyu: dry-run by default, confirm to execute, losers go to trash (Items.merge does this), never hard-delete. */
 
-export async function findDuplicates(libraryID: number, limit = 50): Promise<any> {
+export async function findDuplicates(
+  libraryID: number,
+  limit = 50,
+): Promise<any> {
   const dup = new (Zotero as any).Duplicates(libraryID);
   const search = await dup.getSearchObject();
   const ids: number[] = await search.search();
@@ -1643,7 +1924,9 @@ export async function findDuplicates(libraryID: number, limit = 50): Promise<any
   const seen = new Set<number>();
   for (const id of ids) {
     if (seen.has(id)) continue;
-    const set: number[] = dup.getSetItemsByItemID ? dup.getSetItemsByItemID(id) : [];
+    const set: number[] = dup.getSetItemsByItemID
+      ? dup.getSetItemsByItemID(id)
+      : [];
     const group = set.length ? set : [id];
     group.forEach((x) => seen.add(x));
     if (group.length > 1) groups.push(group);
@@ -1666,7 +1949,8 @@ export async function findDuplicates(libraryID: number, limit = 50): Promise<any
   return {
     duplicateGroups: out.length,
     groups: out,
-    nextStep: "Merge one group with merge_duplicates {masterKey, otherKeys} — dry-run first, then confirm: true.",
+    nextStep:
+      "Merge one group with merge_duplicates {masterKey, otherKeys} — dry-run first, then confirm: true.",
   };
 }
 
@@ -1676,23 +1960,31 @@ export async function mergeDuplicates(opts: {
   otherKeys: string[];
   confirm?: boolean;
 }): Promise<any> {
-  const masterId = Zotero.Items.getIDFromLibraryAndKey(opts.libraryID, opts.masterKey);
+  const masterId = Zotero.Items.getIDFromLibraryAndKey(
+    opts.libraryID,
+    opts.masterKey,
+  );
   if (!masterId) return { error: `Master item not found: ${opts.masterKey}` };
   const master = await Zotero.Items.getAsync(masterId);
   const others: any[] = [];
   for (const key of opts.otherKeys) {
     const id = Zotero.Items.getIDFromLibraryAndKey(opts.libraryID, key);
-    if (!id) return { error: `Item not found: ${key} — aborting before any merge` };
+    if (!id)
+      return { error: `Item not found: ${key} — aborting before any merge` };
     others.push(await Zotero.Items.getAsync(id));
   }
   if (!others.length) return { error: "otherKeys is empty" };
 
   const plan = {
     master: { itemKey: master.key, title: master.getField("title") },
-    merging: others.map((o) => ({ itemKey: o.key, title: o.getField("title") })),
+    merging: others.map((o) => ({
+      itemKey: o.key,
+      title: o.getField("title"),
+    })),
     note: "Merged items keep master's metadata; losers move to trash (recoverable).",
   };
-  if (!opts.confirm) return { dryRun: true, ...plan, executeWith: "same call + confirm: true" };
+  if (!opts.confirm)
+    return { dryRun: true, ...plan, executeWith: "same call + confirm: true" };
 
   await Zotero.Items.merge(master, others);
 
@@ -1740,13 +2032,21 @@ export async function mergeDuplicates(opts: {
 - [ ] **Step 4: self-test 场景（dry-run 语义门必须锁死）+ 编译 + 部署 + Commit**
 
 ```ts
-  await t.scenario("merge_duplicates without confirm is a dry-run", async () => {
-    const writeOn = Zotero.Prefs.get(PREF + "write.enabled", true) === true;
-    if (!writeOn) t.skip("write disabled");
-    const r = await mcpPost(rpc("tools/call", { name: "merge_duplicates", arguments: { masterKey: "NOSUCHKEY", otherKeys: "NOSUCHKEY2" } }));
-    const payload = JSON.parse(r.json.result.content[0].text);
-    t.assertTrue(payload.error || payload.dryRun === true, "must never merge implicitly");
-  });
+await t.scenario("merge_duplicates without confirm is a dry-run", async () => {
+  const writeOn = Zotero.Prefs.get(PREF + "write.enabled", true) === true;
+  if (!writeOn) t.skip("write disabled");
+  const r = await mcpPost(
+    rpc("tools/call", {
+      name: "merge_duplicates",
+      arguments: { masterKey: "NOSUCHKEY", otherKeys: "NOSUCHKEY2" },
+    }),
+  );
+  const payload = JSON.parse(r.json.result.content[0].text);
+  t.assertTrue(
+    payload.error || payload.dryRun === true,
+    "must never merge implicitly",
+  );
+});
 ```
 
 ```bash
@@ -1759,6 +2059,7 @@ git commit -m "feat(tools): find/merge_duplicates on Zotero native engines, dry-
 用户历史整改场景（P2 tag 清理）的工具化。54yyyu 的 selector+action 语义，加上本仓库 `CLAUDE.md` 的关键教训：**tag 改名/合并必须走 `Zotero.Tags.rename`**（保留 item 关联、同名自动合并），绝不先删后加。dry-run 默认。
 
 **Files:**
+
 - Modify: `zotero-mcp-plugin/src/modules/maintenanceService.ts`（追加）
 - Modify: `zotero-mcp-plugin/src/modules/streamableMCPServer.ts`（注册三件套，入 `writeToolNames`）
 
@@ -1780,23 +2081,38 @@ export async function batchUpdateTags(opts: {
   }
 
   // rename is library-global and needs no scope; add/remove need one to avoid accidental whole-library writes.
-  if ((add.length || remove.length) && !opts.scope?.collectionKey && !opts.scope?.tag) {
-    return { error: "add/remove require a scope (collectionKey or tag) — whole-library tagging must be explicit via scope.tag" };
+  if (
+    (add.length || remove.length) &&
+    !opts.scope?.collectionKey &&
+    !opts.scope?.tag
+  ) {
+    return {
+      error:
+        "add/remove require a scope (collectionKey or tag) — whole-library tagging must be explicit via scope.tag",
+    };
   }
 
   let items: any[] = [];
   if (add.length || remove.length) {
     if (opts.scope?.collectionKey) {
-      const cid = Zotero.Collections.getIDFromLibraryAndKey(opts.libraryID, opts.scope.collectionKey);
-      if (!cid) return { error: `Collection not found: ${opts.scope.collectionKey}` };
-      items = (await Zotero.Collections.getAsync(cid)).getChildItems().filter((it: any) => it.isRegularItem());
+      const cid = Zotero.Collections.getIDFromLibraryAndKey(
+        opts.libraryID,
+        opts.scope.collectionKey,
+      );
+      if (!cid)
+        return { error: `Collection not found: ${opts.scope.collectionKey}` };
+      items = (await Zotero.Collections.getAsync(cid))
+        .getChildItems()
+        .filter((it: any) => it.isRegularItem());
     }
     if (opts.scope?.tag) {
       const s = new Zotero.Search();
       s.libraryID = opts.libraryID;
       s.addCondition("tag", "is", opts.scope.tag);
       const tagged = await Zotero.Items.getAsync(await s.search());
-      items = items.length ? items.filter((it) => tagged.some((t: any) => t.id === it.id)) : tagged.filter((it: any) => it.isRegularItem());
+      items = items.length
+        ? items.filter((it) => tagged.some((t: any) => t.id === it.id))
+        : tagged.filter((it: any) => it.isRegularItem());
     }
   }
 
@@ -1807,7 +2123,8 @@ export async function batchUpdateTags(opts: {
     remove,
     rename: opts.rename ?? null,
   };
-  if (!opts.confirm) return { dryRun: true, ...plan, executeWith: "same call + confirm: true" };
+  if (!opts.confirm)
+    return { dryRun: true, ...plan, executeWith: "same call + confirm: true" };
 
   const counters: Record<string, number> = {};
   for (const item of items) {
@@ -1875,13 +2192,18 @@ case 里 `add`/`remove` 过 `normalizeStringList`。
 - [ ] **Step 3: self-test 场景 + 编译 + 部署 + Commit**
 
 ```ts
-  await t.scenario("batch_update_tags refuses unscoped add", async () => {
-    const writeOn = Zotero.Prefs.get(PREF + "write.enabled", true) === true;
-    if (!writeOn) t.skip("write disabled");
-    const r = await mcpPost(rpc("tools/call", { name: "batch_update_tags", arguments: { add: "X" } }));
-    const payload = JSON.parse(r.json.result.content[0].text);
-    t.assertTrue(payload.error?.includes("scope"), "unscoped add/remove must be rejected");
-  });
+await t.scenario("batch_update_tags refuses unscoped add", async () => {
+  const writeOn = Zotero.Prefs.get(PREF + "write.enabled", true) === true;
+  if (!writeOn) t.skip("write disabled");
+  const r = await mcpPost(
+    rpc("tools/call", { name: "batch_update_tags", arguments: { add: "X" } }),
+  );
+  const payload = JSON.parse(r.json.result.content[0].text);
+  t.assertTrue(
+    payload.error?.includes("scope"),
+    "unscoped add/remove must be rejected",
+  );
+});
 ```
 
 ```bash
@@ -1897,6 +2219,7 @@ git commit -am "feat(tools): batch_update_tags with dry-run default and rename v
 54yyyu 调研的原话："LLM 搜索空手而归是最常见挫败"。其 4 级级联 + **降级透明提示**移植进 `handleSearch`：结果为 0 时逐级放宽，命中时在响应 meta 里注明用了哪级降级，让 LLM 知道结果不是精确命中。
 
 **Files:**
+
 - Modify: `zotero-mcp-plugin/src/modules/apiHandlers.ts`（`handleSearch` 返回前）
 
 - [ ] **Step 1: 定位接线点**
@@ -1918,7 +2241,11 @@ async function searchWithFallbacks(
   const { yearRange, itemType, fulltext, ...loose } = originalParams;
   if (yearRange || itemType || fulltext) {
     results = await runSearch(loose);
-    if (results.length) return { results, fallback: "dropped filters (yearRange/itemType/fulltext)" };
+    if (results.length)
+      return {
+        results,
+        fallback: "dropped filters (yearRange/itemType/fulltext)",
+      };
   }
 
   // Ladder 2: token OR — try the longest tokens individually against title.
@@ -1932,7 +2259,10 @@ async function searchWithFallbacks(
     if (results.length) return { results, fallback: `token match: "${token}"` };
   }
 
-  return { results: [], fallback: "exhausted (also tried filter-drop and token match)" };
+  return {
+    results: [],
+    fallback: "exhausted (also tried filter-drop and token match)",
+  };
 }
 ```
 
@@ -1941,11 +2271,22 @@ handleSearch 接线：把原本"直接调搜索并返回"的一段改为经 `sea
 - [ ] **Step 3: self-test 场景 + 编译 + 部署 + Commit**
 
 ```ts
-  await t.scenario("search falls back instead of returning bare empty", async () => {
-    const r = await mcpPost(rpc("tools/call", { name: "search_library", arguments: { q: "nonexistentzzz Vaswani", limit: 3 } }));
+await t.scenario(
+  "search falls back instead of returning bare empty",
+  async () => {
+    const r = await mcpPost(
+      rpc("tools/call", {
+        name: "search_library",
+        arguments: { q: "nonexistentzzz Vaswani", limit: 3 },
+      }),
+    );
     const text = r.json?.result?.content?.[0]?.text ?? "";
-    t.assertTrue(text.includes("fallback") || text.includes("results"), "response must carry fallback metadata or results");
-  });
+    t.assertTrue(
+      text.includes("fallback") || text.includes("results"),
+      "response must carry fallback metadata or results",
+    );
+  },
+);
 ```
 
 ```bash
@@ -1958,6 +2299,7 @@ git commit -m "feat(search): fallback ladder with transparent labeling (54yyyu c
 dev 的 `semantic_search` 是纯向量（`semanticSearchService.ts:273` 注释明示），对"Vaswani 2017"、缩写、精确短语类查询天然弱。ZotSeek 的 RRF（k=60）+ `analyzeQuery` 自动权重是 ~300 行零依赖纯逻辑。纯函数进 `hybridSearch.ts` 可 node 单测；`semantic_search` 工具加 `mode` 参数，默认 `hybrid`（更好的默认），`semantic` 保留纯向量老行为。
 
 **Files:**
+
 - Create: `zotero-mcp-plugin/src/modules/semantic/hybridSearch.ts`
 - Modify: `zotero-mcp-plugin/src/modules/semantic/semanticSearchService.ts`（search 入口接 mode）
 - Modify: `zotero-mcp-plugin/src/modules/streamableMCPServer.ts`（semantic_search schema 加 mode）
@@ -1980,12 +2322,18 @@ test("analyzeQuery boosts keyword weight for author-year queries", () => {
 });
 
 test("analyzeQuery boosts semantic weight for conceptual questions", () => {
-  const w = analyzeQuery("how do transformer models handle long-range dependencies");
+  const w = analyzeQuery(
+    "how do transformer models handle long-range dependencies",
+  );
   assert.ok(w.wSem > w.wKey);
 });
 
 test("weights stay clamped to [0.2, 0.8]", () => {
-  for (const q of ["2017", "x", "what why how does this survey compare every possible approach"]) {
+  for (const q of [
+    "2017",
+    "x",
+    "what why how does this survey compare every possible approach",
+  ]) {
     const w = analyzeQuery(q);
     assert.ok(w.wSem >= 0.2 && w.wSem <= 0.8 && w.wKey >= 0.2 && w.wKey <= 0.8);
   }
@@ -2004,16 +2352,32 @@ export function rrfFuse(
   keyword: Array<{ itemKey: string }>,
   wSem: number,
   wKey: number,
-): Array<{ itemKey: string; score: number; inSemantic: boolean; inKeyword: boolean }> {
-  const scores = new Map<string, { score: number; inSemantic: boolean; inKeyword: boolean }>();
+): Array<{
+  itemKey: string;
+  score: number;
+  inSemantic: boolean;
+  inKeyword: boolean;
+}> {
+  const scores = new Map<
+    string,
+    { score: number; inSemantic: boolean; inKeyword: boolean }
+  >();
   semantic.forEach((r, rank) => {
-    const e = scores.get(r.itemKey) ?? { score: 0, inSemantic: false, inKeyword: false };
+    const e = scores.get(r.itemKey) ?? {
+      score: 0,
+      inSemantic: false,
+      inKeyword: false,
+    };
     e.score += wSem / (RRF_K + rank + 1);
     e.inSemantic = true;
     scores.set(r.itemKey, e);
   });
   keyword.forEach((r, rank) => {
-    const e = scores.get(r.itemKey) ?? { score: 0, inSemantic: false, inKeyword: false };
+    const e = scores.get(r.itemKey) ?? {
+      score: 0,
+      inSemantic: false,
+      inKeyword: false,
+    };
     e.score += wKey / (RRF_K + rank + 1);
     e.inKeyword = true;
     scores.set(r.itemKey, e);
@@ -2024,20 +2388,45 @@ export function rrfFuse(
 }
 
 /** Heuristic query analysis (ZotSeek analyzeQuery): exact-lookup signals boost keyword weight, conceptual signals boost semantic. Weights clamp to [0.2, 0.8]. */
-export function analyzeQuery(q: string): { wSem: number; wKey: number; reason: string } {
+export function analyzeQuery(q: string): {
+  wSem: number;
+  wKey: number;
+  reason: string;
+} {
   const query = String(q || "").trim();
   let wKey = 0.5;
   const reasons: string[] = [];
 
-  if (/\b(19|20)\d{2}\b/.test(query)) { wKey += 0.15; reasons.push("year"); }
-  if (/"[^"]+"/.test(query)) { wKey += 0.2; reasons.push("quoted phrase"); }
-  if (/\b[A-Z]{2,6}\b/.test(query)) { wKey += 0.1; reasons.push("acronym"); }
+  if (/\b(19|20)\d{2}\b/.test(query)) {
+    wKey += 0.15;
+    reasons.push("year");
+  }
+  if (/"[^"]+"/.test(query)) {
+    wKey += 0.2;
+    reasons.push("quoted phrase");
+  }
+  if (/\b[A-Z]{2,6}\b/.test(query)) {
+    wKey += 0.1;
+    reasons.push("acronym");
+  }
   const words = query.split(/\s+/).filter(Boolean);
-  if (words.length <= 2) { wKey += 0.15; reasons.push("short query"); }
-  if (words.length <= 3 && /^[A-Z][a-z]+/.test(words[0] ?? "")) { wKey += 0.1; reasons.push("name-like"); }
+  if (words.length <= 2) {
+    wKey += 0.15;
+    reasons.push("short query");
+  }
+  if (words.length <= 3 && /^[A-Z][a-z]+/.test(words[0] ?? "")) {
+    wKey += 0.1;
+    reasons.push("name-like");
+  }
 
-  if (/^(how|what|why|which|when|compare|explain)\b/i.test(query)) { wKey -= 0.25; reasons.push("question form"); }
-  if (words.length >= 6) { wKey -= 0.15; reasons.push("long conceptual query"); }
+  if (/^(how|what|why|which|when|compare|explain)\b/i.test(query)) {
+    wKey -= 0.25;
+    reasons.push("question form");
+  }
+  if (words.length >= 6) {
+    wKey -= 0.15;
+    reasons.push("long conceptual query");
+  }
 
   wKey = Math.min(0.8, Math.max(0.2, wKey));
   return { wSem: 1 - wKey, wKey, reason: reasons.join(", ") || "neutral" };
@@ -2047,6 +2436,7 @@ export function analyzeQuery(q: string): { wSem: number; wKey: number; reason: s
 - [ ] **Step 3: 接线**
 
 `semanticSearchService.ts` 的 search 入口加 `mode?: "hybrid" | "semantic"`（默认 `"hybrid"`）：
+
 - `semantic`：现有路径原样
 - `hybrid`：并行拿 `semanticResults = 现有向量检索(topK * 2)` 与 `keywordResults = searchEngine 标题/作者/everything 检索(topK * 2)`（keyword 侧从 `apiHandlers`/`searchEngine` 借调现有入口，`grep -n "search" src/modules/searchEngine.ts` 选**已存在**的公开方法，不为此新写检索路径），`rrfFuse` 后取 topK，再按现有输出结构回填每条的元数据，并在响应 meta 加 `{ mode: "hybrid", weights, reason }`。
 
@@ -2063,12 +2453,20 @@ export function analyzeQuery(q: string): { wSem: number; wKey: number; reason: s
 - [ ] **Step 4: 跑单测 + self-test 场景 + 编译 + 部署 + Commit**
 
 ```ts
-  await t.scenario("semantic_search hybrid mode answers author-year queries", async () => {
+await t.scenario(
+  "semantic_search hybrid mode answers author-year queries",
+  async () => {
     const semOn = Zotero.Prefs.get(PREF + "semantic.enabled", true) !== false;
     if (!semOn) t.skip("semantic disabled");
-    const r = await mcpPost(rpc("tools/call", { name: "semantic_search", arguments: { query: "machine learning survey", topK: 3 } }));
+    const r = await mcpPost(
+      rpc("tools/call", {
+        name: "semantic_search",
+        arguments: { query: "machine learning survey", topK: 3 },
+      }),
+    );
     t.assertTrue(!r.json?.error, "hybrid path must not blow up");
-  });
+  },
+);
 ```
 
 ```bash

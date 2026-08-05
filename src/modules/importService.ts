@@ -18,7 +18,10 @@ export function normalizeStringList(v: unknown): string[] {
       // fall through to comma-split
     }
   }
-  return s.split(",").map((x) => x.trim()).filter(Boolean);
+  return s
+    .split(",")
+    .map((x) => x.trim())
+    .filter(Boolean);
 }
 
 async function findExistingByIdentifier(
@@ -56,8 +59,11 @@ export async function importByIdentifier(opts: {
   if_exists?: "skip" | "duplicate";
   fetch_pdf?: boolean;
 }): Promise<any> {
-  const found = (Zotero.Utilities as any).extractIdentifiers(String(opts.identifier || ""));
-  if (!found.length) throw new Error(`No DOI/ISBN/arXiv/PMID recognized in: ${opts.identifier}`);
+  const found = (Zotero.Utilities as any).extractIdentifiers(
+    String(opts.identifier || ""),
+  );
+  if (!found.length)
+    throw new Error(`No DOI/ISBN/arXiv/PMID recognized in: ${opts.identifier}`);
   const identifier = found[0];
 
   // Resolve collections BEFORE any side effect — bad specs must fail early (54yyyu discipline).
@@ -65,7 +71,10 @@ export async function importByIdentifier(opts: {
   const collectionIDs: number[] = [];
   for (const key of collectionKeys) {
     const cid = Zotero.Collections.getIDFromLibraryAndKey(opts.libraryID, key);
-    if (!cid) throw new Error(`Collection not found in library ${opts.libraryID}: ${key}`);
+    if (!cid)
+      throw new Error(
+        `Collection not found in library ${opts.libraryID}: ${key}`,
+      );
     collectionIDs.push(cid);
   }
 
@@ -84,7 +93,8 @@ export async function importByIdentifier(opts: {
   const translate = new Zotero.Translate.Search();
   translate.setIdentifier(identifier);
   const translators = await translate.getTranslators();
-  if (!translators.length) throw new Error(`No translator resolves ${JSON.stringify(identifier)}`);
+  if (!translators.length)
+    throw new Error(`No translator resolves ${JSON.stringify(identifier)}`);
   translate.setTranslator(translators);
   const items: any[] = await translate.translate({
     libraryID: opts.libraryID,
@@ -104,9 +114,17 @@ export async function importByIdentifier(opts: {
   if (opts.fetch_pdf) {
     try {
       const att = await Zotero.Attachments.addAvailablePDF(item);
-      pdf = { attempted: true, attached: !!att, attachmentKey: att ? (att as any).key : undefined };
+      pdf = {
+        attempted: true,
+        attached: !!att,
+        attachmentKey: att ? (att as any).key : undefined,
+      };
     } catch (e: any) {
-      pdf = { attempted: true, attached: false, error: e?.message ?? String(e) };
+      pdf = {
+        attempted: true,
+        attached: false,
+        error: e?.message ?? String(e),
+      };
     }
   }
 
@@ -118,7 +136,9 @@ export async function importByIdentifier(opts: {
     itemType: Zotero.ItemTypes.getName(reread.itemTypeID),
     title: reread.getField("title"),
     collections: reread.getCollections().length,
-    collectionsVerified: collectionIDs.every((id: number) => reread.getCollections().includes(id)),
+    collectionsVerified: collectionIDs.every((id: number) =>
+      reread.getCollections().includes(id),
+    ),
     tags: reread.getTags().map((t: any) => t.tag),
     pdf,
   };
@@ -137,7 +157,10 @@ export async function resolveScopeItems(
       if (id) items.push(await Zotero.Items.getAsync(id));
     }
   } else if (scope.collectionKey) {
-    const cid = Zotero.Collections.getIDFromLibraryAndKey(libraryID, scope.collectionKey);
+    const cid = Zotero.Collections.getIDFromLibraryAndKey(
+      libraryID,
+      scope.collectionKey,
+    );
     if (!cid) throw new Error(`Collection not found: ${scope.collectionKey}`);
     const coll = await Zotero.Collections.getAsync(cid);
     items = coll.getChildItems();
@@ -146,7 +169,10 @@ export async function resolveScopeItems(
     items = await Zotero.Items.getAsync(ids);
   }
   let regular = items.filter((it: any) => it.isRegularItem());
-  if (scope.tag) regular = regular.filter((it: any) => it.getTags().some((t: any) => t.tag === scope.tag));
+  if (scope.tag)
+    regular = regular.filter((it: any) =>
+      it.getTags().some((t: any) => t.tag === scope.tag),
+    );
   return regular;
 }
 
@@ -165,7 +191,9 @@ export async function findMissingPdfs(opts: {
   action?: "report" | "fetch";
   limit?: number;
 }): Promise<any> {
-  const items = await resolveScopeItems(opts.libraryID, { collectionKey: opts.collectionKey });
+  const items = await resolveScopeItems(opts.libraryID, {
+    collectionKey: opts.collectionKey,
+  });
   const missing = items.filter((it) => !hasPdfAttachment(it));
   const summary = {
     scope: opts.collectionKey ?? "whole library",
@@ -194,14 +222,24 @@ export async function findMissingPdfs(opts: {
       const att = await Zotero.Attachments.addAvailablePDF(it);
       results.push({ itemKey: it.key, attached: !!att });
     } catch (e: any) {
-      results.push({ itemKey: it.key, attached: false, error: e?.message ?? String(e) });
+      results.push({
+        itemKey: it.key,
+        attached: false,
+        error: e?.message ?? String(e),
+      });
     }
   }
-  return { ...summary, fetched: results.filter((r) => r.attached).length, results };
+  return {
+    ...summary,
+    fetched: results.filter((r) => r.attached).length,
+    results,
+  };
 }
 
 /** One-shot {key, doi, title} snapshot of all regular items (trash excluded) for dedup matching. */
-export async function snapshotExistingRefs(libraryID: number): Promise<ExistingRef[]> {
+export async function snapshotExistingRefs(
+  libraryID: number,
+): Promise<ExistingRef[]> {
   const items = await resolveScopeItems(libraryID);
   return items
     .filter((it: any) => !it.deleted) // resolveScopeItems does not exclude trashed items
@@ -230,8 +268,14 @@ export async function importBibliography(opts: {
   // Resolve the collection BEFORE any work — bad specs must fail early (54yyyu discipline).
   const collectionIDs: number[] = [];
   if (opts.collectionKey) {
-    const cid = Zotero.Collections.getIDFromLibraryAndKey(opts.libraryID, opts.collectionKey);
-    if (!cid) throw new Error(`Collection not found in library ${opts.libraryID}: ${opts.collectionKey}`);
+    const cid = Zotero.Collections.getIDFromLibraryAndKey(
+      opts.libraryID,
+      opts.collectionKey,
+    );
+    if (!cid)
+      throw new Error(
+        `Collection not found in library ${opts.libraryID}: ${opts.collectionKey}`,
+      );
     collectionIDs.push(cid); // translate() takes numeric collectionIDs, not 8-char keys (recon-verified)
   }
 
@@ -240,7 +284,10 @@ export async function importBibliography(opts: {
   tr.setString(text);
   const translators = await tr.getTranslators();
   if (!translators.length) {
-    return { error: "unrecognized format", hint: "Supported: BibTeX / RIS / CSL-JSON" };
+    return {
+      error: "unrecognized format",
+      hint: "Supported: BibTeX / RIS / CSL-JSON",
+    };
   }
   tr.setTranslator(translators[0]);
   const format = (translators[0] as any).label;
@@ -273,7 +320,8 @@ export async function importBibliography(opts: {
     if (plan[i].action !== "import") continue;
     try {
       const csl = (Zotero.Utilities as any).Item.itemToCSLJSON(parsed[i]);
-      if (!csl || (plan[i].title && !csl.title)) throw new Error("title lost in CSL conversion");
+      if (!csl || (plan[i].title && !csl.title))
+        throw new Error("title lost in CSL conversion");
       csl.id = csl.id || `import-${i}`; // CSL-JSON requires id; RIS-parsed items carry none
       cslItems.push(csl);
     } catch (e: any) {
@@ -288,10 +336,14 @@ export async function importBibliography(opts: {
     const wr = new Zotero.Translate.Import();
     wr.setString(JSON.stringify(cslItems));
     const wTranslators = await wr.getTranslators();
-    if (!wTranslators.length) throw new Error("CSL-JSON re-import translator not found");
+    if (!wTranslators.length)
+      throw new Error("CSL-JSON re-import translator not found");
     wr.setTranslator(wTranslators[0]);
     // Returns the SAVED Zotero.Item instances (recon-verified) — keys read from these.
-    savedItems = await wr.translate({ libraryID: opts.libraryID, collections: collectionIDs } as any);
+    savedItems = await wr.translate({
+      libraryID: opts.libraryID,
+      collections: collectionIDs,
+    } as any);
   }
 
   // Write-then-verify (repo lesson: never trust the translate promise alone).
@@ -300,7 +352,10 @@ export async function importBibliography(opts: {
   for (const it of savedItems) {
     const reread = await Zotero.Items.getAsync(it.id);
     imported.push({ itemKey: reread.key, title: reread.getField("title") });
-    if (collectionIDs.length && !collectionIDs.every((id) => reread.getCollections().includes(id))) {
+    if (
+      collectionIDs.length &&
+      !collectionIDs.every((id) => reread.getCollections().includes(id))
+    ) {
       collectionsVerified = false;
     }
   }

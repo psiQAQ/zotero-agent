@@ -18,11 +18,11 @@ Official sources: [Web of Science Starter API](https://developer.clarivate.com/a
 
 ## Plan comparison
 
-| Plan | Eligibility | Official rate | Official daily limit | Times cited | Plugin per-call safety cap |
-| --- | --- | ---: | ---: | --- | ---: |
-| Free Trial | Anyone; no organizational WoS subscription required | 1 request/s | 50 | Not returned | 50 records |
-| Free Institutional Member | Members of a WoS-subscribing organization | 5 requests/s | 5,000 | Returned | 500 records |
-| Free Institutional Integration | Institutional administrative staff; approval required | 5 requests/s | 20,000 | Returned | 1,000 records |
+| Plan                           | Eligibility                                           | Official rate | Official daily limit | Times cited  | Plugin per-call safety cap |
+| ------------------------------ | ----------------------------------------------------- | ------------: | -------------------: | ------------ | -------------------------: |
+| Free Trial                     | Anyone; no organizational WoS subscription required   |   1 request/s |                   50 | Not returned |                 50 records |
+| Free Institutional Member      | Members of a WoS-subscribing organization             |  5 requests/s |                5,000 | Returned     |                500 records |
+| Free Institutional Integration | Institutional administrative staff; approval required |  5 requests/s |               20,000 | Returned     |              1,000 records |
 
 The plugin safety cap protects a daily quota from a single large call; it is not an additional Clarivate limit. Starter returns at most 50 records per page, so these caps require at most 1, 10, or 20 requests respectively.
 
@@ -32,11 +32,11 @@ The plugin safety cap protects a daily quota from a single large call; it is not
 
 For the current Zotero Agent integration, select **`Public: Native/Mobile Application (Android/iOS app)`**. Although the label uses Android/iOS as examples, Clarivate's documentation explicitly includes applications installed on a user's PC, phone, or tablet. Zotero Agent is installed with Zotero on the user's computer, where its code and local configuration can be inspected, so it cannot keep a shared application `client secret` confidential and is a public native client.
 
-| Client Type | Use it for | Deciding factor | Select for this project? |
-| --- | --- | --- | --- |
-| `Public: Single Page Application (browser based app)` | Browser-only frontends such as React or Vue SPAs | Browser JavaScript makes the API calls; users can inspect the code and credentials; no trusted backend stores a secret | No; Zotero Agent is not a browser SPA |
-| `Public: Native/Mobile Application (Android/iOS app)` | Desktop, native, or mobile software installed on a user's PC, phone, or tablet | Software is delivered to the user's device and cannot reliably protect a shared `client secret` | **Yes; select this option** |
-| `Confidential: Server side application, can keep secrets confidential` | A developer-controlled backend, daemon, or server-side web application | Every request carrying the secret originates on a controlled server, and the secret is never delivered to a browser, plugin, or user computer | No; the current plugin calls Clarivate directly from the user's computer |
+| Client Type                                                            | Use it for                                                                     | Deciding factor                                                                                                                               | Select for this project?                                                 |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `Public: Single Page Application (browser based app)`                  | Browser-only frontends such as React or Vue SPAs                               | Browser JavaScript makes the API calls; users can inspect the code and credentials; no trusted backend stores a secret                        | No; Zotero Agent is not a browser SPA                                    |
+| `Public: Native/Mobile Application (Android/iOS app)`                  | Desktop, native, or mobile software installed on a user's PC, phone, or tablet | Software is delivered to the user's device and cannot reliably protect a shared `client secret`                                               | **Yes; select this option**                                              |
+| `Confidential: Server side application, can keep secrets confidential` | A developer-controlled backend, daemon, or server-side web application         | Every request carrying the secret originates on a controlled server, and the secret is never delivered to a browser, plugin, or user computer | No; the current plugin calls Clarivate directly from the user's computer |
 
 **Leave `This application will use OAuth2.0 Flows (other than the Client Credentials flow, i.e. using redirects)` unchecked.** That option is only for OAuth2 applications that redirect a user to an Authorization Server and receive an authorization code or access token through a callback/redirect URI. This integration has no login redirect, redirect URI, authorization code, PKCE, access token, or refresh token; it calls Starter API directly with `X-ApiKey`.
 
@@ -48,11 +48,11 @@ Starter API uses `X-ApiKey`, not OAuth Client Credentials. The Portal's Client T
 
 Application page: [Register and View Your Applications](https://developer.clarivate.com/applications). After signing in, register a new application with these values:
 
-| Field | Recommended value | Notes |
-| --- | --- | --- |
-| Application ID | `zotero-agent-<your-unique-identifier>`; the repository maintainer can use `zotero-agent-psiqaq` | The ID must be lowercase and unique across the Portal. The current form accepts `a-z`, `0-9`, `-`, and `_`; prefer hyphens and append your username or digits if the ID is taken. It cannot be changed after creation |
-| Application Name | `Zotero Agent Web of Science Integration` | Human-readable only; it does not affect API calls |
-| Application Description | Use the English template below | An accurate use case, request model, and project URL can help approval. Never include an API Key or other credential |
+| Field                   | Recommended value                                                                                | Notes                                                                                                                                                                                                                 |
+| ----------------------- | ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Application ID          | `zotero-agent-<your-unique-identifier>`; the repository maintainer can use `zotero-agent-psiqaq` | The ID must be lowercase and unique across the Portal. The current form accepts `a-z`, `0-9`, `-`, and `_`; prefer hyphens and append your username or digits if the ID is taken. It cannot be changed after creation |
+| Application Name        | `Zotero Agent Web of Science Integration`                                                        | Human-readable only; it does not affect API calls                                                                                                                                                                     |
+| Application Description | Use the English template below                                                                   | An accurate use case, request model, and project URL can help approval. Never include an API Key or other credential                                                                                                  |
 
 Copy and adjust this description to match the actual use case:
 
@@ -96,12 +96,12 @@ This counter is not Clarivate's authoritative remaining quota:
 
 ## What this update adds
 
-| Component | Capability | Limitation |
-| --- | --- | --- |
-| `search_web_of_science` | Runs advanced WoS queries and returns basic metadata, identifiers, authors, source, keywords, links, and available times-cited data | Read-only; constrained by Key access, plan, database, and quota |
-| Plan-aware safeguards | Serial throttling, local UTC daily counting, per-call safety caps, and stop-on-429 behavior | Cannot observe other clients or authoritative remote quota remaining |
-| Preferences UI | Configures Key, plan, database, result cap, timeout, and connection test | Users obtain and protect their own Key |
-| Import handoff | Sends a result DOI, PMID, or ISBN to `import_by_identifier` | No WoS UID-specific importer; records without supported identifiers are not directly imported |
+| Component               | Capability                                                                                                                          | Limitation                                                                                    |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `search_web_of_science` | Runs advanced WoS queries and returns basic metadata, identifiers, authors, source, keywords, links, and available times-cited data | Read-only; constrained by Key access, plan, database, and quota                               |
+| Plan-aware safeguards   | Serial throttling, local UTC daily counting, per-call safety caps, and stop-on-429 behavior                                         | Cannot observe other clients or authoritative remote quota remaining                          |
+| Preferences UI          | Configures Key, plan, database, result cap, timeout, and connection test                                                            | Users obtain and protect their own Key                                                        |
+| Import handoff          | Sends a result DOI, PMID, or ISBN to `import_by_identifier`                                                                         | No WoS UID-specific importer; records without supported identifiers are not directly imported |
 
 This update does not include Expanded API, XLSX/CSV export, citation-network harvesting, or background synchronization.
 
@@ -119,14 +119,14 @@ Prefer `identifiers.doi`, then PMID or ISBN, as input to `import_by_identifier`.
 
 ## Development and verification status
 
-| Item | Status |
-| --- | --- |
-| Official eligibility and plan research | Complete |
-| Design and implementation plan | Updated |
-| Service, MCP tool, and preferences UI | Implemented locally |
-| Unit tests and build | Passed (100/100; build Passed) |
-| XPI deployment and Zotero selfTest | Passed (29 passed, 0 failed, 3 skipped) |
-| Live Starter API | Passed (one panel connection test plus one minimal MCP query; local count 2/50) |
+| Item                                   | Status                                                                          |
+| -------------------------------------- | ------------------------------------------------------------------------------- |
+| Official eligibility and plan research | Complete                                                                        |
+| Design and implementation plan         | Updated                                                                         |
+| Service, MCP tool, and preferences UI  | Implemented locally                                                             |
+| Unit tests and build                   | Passed (100/100; build Passed)                                                  |
+| XPI deployment and Zotero selfTest     | Passed (29 passed, 0 failed, 3 skipped)                                         |
+| Live Starter API                       | Passed (one panel connection test plus one minimal MCP query; local count 2/50) |
 
 Repository-wide `npm run lint:check` is currently blocked by an existing Prettier baseline affecting 86 files, including unrelated historical documents and source files. The feature-specific unit tests, TypeScript build, XPI deployment, runtime preferences DOM inspection, and protocol selfTest pass independently.
 

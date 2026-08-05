@@ -15,9 +15,10 @@ function cleanDoi(d: string): string {
   return d.replace(/[.,;:)]+$/, "");
 }
 
-export function extractIdentifiers(
-  text: string
-): { doi: string | null; arxiv: string | null } {
+export function extractIdentifiers(text: string): {
+  doi: string | null;
+  arxiv: string | null;
+} {
   const t = String(text || "");
 
   // DOI: frequency vote — the true DOI recurs in headers/footers;
@@ -29,7 +30,11 @@ export function extractIdentifiers(
   }
   let doi: string | null = null,
     best = 0;
-  for (const [d, c] of counts) if (c > best) { best = c; doi = d; }
+  for (const [d, c] of counts)
+    if (c > best) {
+      best = c;
+      doi = d;
+    }
 
   const am = t.match(ARXIV_RE);
   return { doi, arxiv: am ? am[1] : null };

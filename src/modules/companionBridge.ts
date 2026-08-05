@@ -33,11 +33,22 @@ export function missingCompanionResult(plugin: string, addonId: string) {
   };
 }
 
-export async function detectCompanion(plugin: string, addonId: string): Promise<CompanionStatus> {
-  const { AddonManager } = ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs");
+export async function detectCompanion(
+  plugin: string,
+  addonId: string,
+): Promise<CompanionStatus> {
+  const { AddonManager } = ChromeUtils.importESModule(
+    "resource://gre/modules/AddonManager.sys.mjs",
+  );
   const addon = await AddonManager.getAddonByID(addonId);
   if (!addon) return missingCompanionResult(plugin, addonId);
-  return { installed: true, active: !!addon.isActive, version: addon.version, plugin, addonId };
+  return {
+    installed: true,
+    active: !!addon.isActive,
+    version: addon.version,
+    plugin,
+    addonId,
+  };
 }
 
 // ---------------------------------------------------------------- jasminum
@@ -81,20 +92,39 @@ export interface JasminumVerdict {
  * Everything else gets an agent-actionable reason.
  */
 export function classifyJasminumCandidate(item: any): JasminumVerdict {
-  const isAttachment = typeof item.isAttachment === "function" && item.isAttachment();
-  const isTopLevel = typeof item.isTopLevelItem === "function" && item.isTopLevelItem();
+  const isAttachment =
+    typeof item.isAttachment === "function" && item.isAttachment();
+  const isTopLevel =
+    typeof item.isTopLevelItem === "function" && item.isTopLevelItem();
   const title = String(item.getField?.("title") ?? "");
 
-  if (isAttachment && isTopLevel && isChineseAttachmentFilename(item.attachmentFilename)) {
-    return { eligible: true, type: "attachment", label: String(item.attachmentFilename ?? "") };
+  if (
+    isAttachment &&
+    isTopLevel &&
+    isChineseAttachmentFilename(item.attachmentFilename)
+  ) {
+    return {
+      eligible: true,
+      type: "attachment",
+      label: String(item.attachmentFilename ?? ""),
+    };
   }
-  const isSnapshot = typeof item.isSnapshotAttachment === "function" && item.isSnapshotAttachment();
-  if ((isSnapshot || (isTopLevel && item.itemType === "webpage")) && isCnkiSnapshotTitle(title)) {
+  const isSnapshot =
+    typeof item.isSnapshotAttachment === "function" &&
+    item.isSnapshotAttachment();
+  if (
+    (isSnapshot || (isTopLevel && item.itemType === "webpage")) &&
+    isCnkiSnapshotTitle(title)
+  ) {
     return { eligible: true, type: "snapshot", label: title };
   }
 
   if (isAttachment && !isTopLevel) {
-    return { eligible: false, reason: "attachment already has a parent item — jasminum only scrapes TOP-LEVEL attachments" };
+    return {
+      eligible: false,
+      reason:
+        "attachment already has a parent item — jasminum only scrapes TOP-LEVEL attachments",
+    };
   }
   if (isAttachment) {
     return {
@@ -103,7 +133,10 @@ export function classifyJasminumCandidate(item: any): JasminumVerdict {
     };
   }
   if (item.itemType === "webpage") {
-    return { eligible: false, reason: 'webpage item whose title lacks the "- 中国知网" CNKI marker' };
+    return {
+      eligible: false,
+      reason: 'webpage item whose title lacks the "- 中国知网" CNKI marker',
+    };
   }
   if (typeof item.isRegularItem === "function" && item.isRegularItem()) {
     return {
@@ -111,7 +144,10 @@ export function classifyJasminumCandidate(item: any): JasminumVerdict {
       reason: `regular ${item.itemType} item — jasminum scrapes top-level Chinese attachment items (pdf/caj/kdh/nh) or CNKI snapshots, not regular items (use enrich_item_metadata / lint_metadata instead)`,
     };
   }
-  return { eligible: false, reason: `not an attachment or webpage item (${item.itemType ?? "unknown type"})` };
+  return {
+    eligible: false,
+    reason: `not an attachment or webpage item (${item.itemType ?? "unknown type"})`,
+  };
 }
 
 /**
@@ -122,32 +158,53 @@ export function classifyJasminumCandidate(item: any): JasminumVerdict {
 export async function jasminumPlanScrape(
   libraryID: number,
   scope: { itemKeys?: string[]; collectionKey?: string },
-): Promise<{ eligible: JasminumCandidate[]; ineligible: Array<{ key: string; reason: string }> }> {
+): Promise<{
+  eligible: JasminumCandidate[];
+  ineligible: Array<{ key: string; reason: string }>;
+}> {
   const items: any[] = [];
   const ineligible: Array<{ key: string; reason: string }> = [];
   if (scope.itemKeys?.length) {
     for (const key of scope.itemKeys) {
       const id = Zotero.Items.getIDFromLibraryAndKey(libraryID, key);
       if (!id) {
-        ineligible.push({ key, reason: `item not found in library ${libraryID}` });
+        ineligible.push({
+          key,
+          reason: `item not found in library ${libraryID}`,
+        });
         continue;
       }
       items.push(await Zotero.Items.getAsync(id));
     }
   } else if (scope.collectionKey) {
-    const cid = Zotero.Collections.getIDFromLibraryAndKey(libraryID, scope.collectionKey);
+    const cid = Zotero.Collections.getIDFromLibraryAndKey(
+      libraryID,
+      scope.collectionKey,
+    );
     if (!cid) throw new Error(`Collection not found: ${scope.collectionKey}`);
     const coll = await Zotero.Collections.getAsync(cid);
     items.push(...coll.getChildItems());
   } else {
-    throw new Error("Provide itemKeys or collectionKey — refusing to scan the whole library.");
+    throw new Error(
+      "Provide itemKeys or collectionKey — refusing to scan the whole library.",
+    );
   }
 
   const eligible: JasminumCandidate[] = [];
   for (const item of items) {
     const verdict = classifyJasminumCandidate(item);
-    if (verdict.eligible) eligible.push({ item, key: item.key, type: verdict.type!, label: verdict.label ?? "" });
-    else ineligible.push({ key: item.key, reason: verdict.reason ?? "ineligible" });
+    if (verdict.eligible)
+      eligible.push({
+        item,
+        key: item.key,
+        type: verdict.type!,
+        label: verdict.label ?? "",
+      });
+    else
+      ineligible.push({
+        key: item.key,
+        reason: verdict.reason ?? "ineligible",
+      });
   }
   return { eligible, ineligible };
 }
@@ -163,7 +220,9 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
  * returns >1 results the task still parks on a user-selection deferred. The
  * watchdog below auto-resumes it with the first result (silent's intent).
  */
-export async function jasminumFetchMetadata(candidates: JasminumCandidate[]): Promise<any[]> {
+export async function jasminumFetchMetadata(
+  candidates: JasminumCandidate[],
+): Promise<any[]> {
   const runner = Zotero?.Jasminum?.taskRunner;
   if (!runner || typeof runner.createAndAddTask !== "function") {
     throw new Error(
@@ -174,14 +233,17 @@ export async function jasminumFetchMetadata(candidates: JasminumCandidate[]): Pr
   for (const { item, key, type } of candidates) {
     // jasminum de-dupes tasks by md5(item.id) per session: addTask would silently
     // skip a leftover task, so report that instead of pretending to scrape.
-    const prior = (runner.tasks ?? []).find((t: any) => t?.item?.id === item.id);
+    const prior = (runner.tasks ?? []).find(
+      (t: any) => t?.item?.id === item.id,
+    );
     if (prior) {
       results.push({
         key,
         ok: false,
         skipped: true,
         status: prior.status,
-        reason: "jasminum already has a task for this item in this session (it de-dupes by item id) — check its progress window, or restart Zotero to re-scrape",
+        reason:
+          "jasminum already has a task for this item in this session (it de-dupes by item id) — check its progress window, or restart Zotero to re-scrape",
       });
       continue;
     }
@@ -189,16 +251,26 @@ export async function jasminumFetchMetadata(candidates: JasminumCandidate[]): Pr
     let settled = false;
     let failure: any = null;
     runner.createAndAddTask(item, type, true).then(
-      () => { settled = true; },
-      (e: any) => { settled = true; failure = e; },
+      () => {
+        settled = true;
+      },
+      (e: any) => {
+        settled = true;
+        failure = e;
+      },
     );
     const t0 = Date.now();
     while (!settled && Date.now() - t0 < JASMINUM_PER_ITEM_TIMEOUT_MS) {
       await sleep(300);
       try {
-        const t = (runner.tasks ?? []).find((x: any) => x?.item?.id === item.id);
-        if (t && t.status === "multiple_results" && t.deferred) runner.resumeTask(t.id, 0);
-      } catch { /* watchdog is best-effort */ }
+        const t = (runner.tasks ?? []).find(
+          (x: any) => x?.item?.id === item.id,
+        );
+        if (t && t.status === "multiple_results" && t.deferred)
+          runner.resumeTask(t.id, 0);
+      } catch {
+        /* watchdog is best-effort */
+      }
     }
 
     const task = (runner.tasks ?? []).find((x: any) => x?.item?.id === item.id);
@@ -212,7 +284,12 @@ export async function jasminumFetchMetadata(candidates: JasminumCandidate[]): Pr
       continue;
     }
     if (failure) {
-      results.push({ key, ok: false, status: task?.status ?? "unknown", error: failure?.message ?? String(failure) });
+      results.push({
+        key,
+        ok: false,
+        status: task?.status ?? "unknown",
+        error: failure?.message ?? String(failure),
+      });
       continue;
     }
 
@@ -232,7 +309,9 @@ export async function jasminumFetchMetadata(candidates: JasminumCandidate[]): Pr
         entry.title = fresh.getField?.("title");
         entry.itemType = fresh.itemType;
       }
-    } catch { /* readback is best-effort */ }
+    } catch {
+      /* readback is best-effort */
+    }
     results.push(entry);
   }
   return results;
@@ -308,7 +387,12 @@ export function validateLintRules(
   requested: string[],
   extraKnown: string[] = [],
 ): { ok: string[]; unknown: string[] } {
-  const known = new Set<string>(["standard", ...LINT_STANDARD_RULE_IDS, ...LINT_TOOL_RULE_IDS, ...extraKnown]);
+  const known = new Set<string>([
+    "standard",
+    ...LINT_STANDARD_RULE_IDS,
+    ...LINT_TOOL_RULE_IDS,
+    ...extraKnown,
+  ]);
   const ok: string[] = [];
   const unknown: string[] = [];
   for (const id of requested) (known.has(id) ? ok : unknown).push(id);
@@ -320,9 +404,14 @@ export function validateLintRules(
  * (`rule.<id>` keys; sub-options like `rule.require-journal-abbr.usefull` are
  * skipped). Best-effort: returns [] when the branch is unavailable.
  */
-export function enumerateLinterRules(): Array<{ id: string; enabled: boolean }> {
+export function enumerateLinterRules(): Array<{
+  id: string;
+  enabled: boolean;
+}> {
   try {
-    const branch = Services.prefs.getBranch("extensions.zotero.formatmetadata.");
+    const branch = Services.prefs.getBranch(
+      "extensions.zotero.formatmetadata.",
+    );
     const keys: string[] = branch.getChildList("");
     const out: Array<{ id: string; enabled: boolean }> = [];
     for (const k of keys) {
@@ -330,7 +419,11 @@ export function enumerateLinterRules(): Array<{ id: string; enabled: boolean }> 
       const id = k.slice("rule.".length);
       if (id.includes(".")) continue;
       let enabled = false;
-      try { enabled = branch.getBoolPref(k) === true; } catch { /* non-bool pref */ }
+      try {
+        enabled = branch.getBoolPref(k) === true;
+      } catch {
+        /* non-bool pref */
+      }
       out.push({ id, enabled });
     }
     return out;
@@ -362,7 +455,10 @@ export async function formatMetadataLint(
     );
   }
   const ruleIDs: string[] | string = rules?.length ? rules : "standard";
-  const timeoutMs = Math.min(Math.max(Number(opts.timeoutMs) || LINT_DEFAULT_TIMEOUT_MS, 1000), LINT_MAX_TIMEOUT_MS);
+  const timeoutMs = Math.min(
+    Math.max(Number(opts.timeoutMs) || LINT_DEFAULT_TIMEOUT_MS, 1000),
+    LINT_MAX_TIMEOUT_MS,
+  );
 
   const readStats = (): any | null => {
     try {
@@ -374,7 +470,12 @@ export async function formatMetadataLint(
         pass: s.pass,
         error: s.error,
         records: Array.isArray(s.records)
-          ? s.records.slice(0, 50).map((r: any) => ({ level: r.level, message: r.message, title: r.title, ruleID: r.ruleID }))
+          ? s.records.slice(0, 50).map((r: any) => ({
+              level: r.level,
+              message: r.message,
+              title: r.title,
+              ruleID: r.ruleID,
+            }))
           : [],
       };
     } catch {
@@ -385,8 +486,13 @@ export async function formatMetadataLint(
   let settled = false;
   let failure: any = null;
   hooks.onLintInBatch(ruleIDs, items).then(
-    () => { settled = true; },
-    (e: any) => { settled = true; failure = e; },
+    () => {
+      settled = true;
+    },
+    (e: any) => {
+      settled = true;
+      failure = e;
+    },
   );
 
   let lastStats: any = null;
@@ -409,7 +515,9 @@ export async function formatMetadataLint(
     };
   }
   if (failure) {
-    throw new Error(`Linter batch failed: ${failure?.message ?? String(failure)}`);
+    throw new Error(
+      `Linter batch failed: ${failure?.message ?? String(failure)}`,
+    );
   }
   return {
     submitted: true,

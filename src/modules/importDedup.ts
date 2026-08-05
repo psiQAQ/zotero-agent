@@ -18,8 +18,11 @@ export function classifyIncoming(
 ): { action: "skip" | "import"; reason?: string; existingKey?: string } {
   const doi = (incoming.doi || "").trim().toLowerCase();
   if (doi) {
-    const hit = existing.find((e) => (e.doi || "").trim().toLowerCase() === doi);
-    if (hit) return { action: "skip", reason: "doi-match", existingKey: hit.key };
+    const hit = existing.find(
+      (e) => (e.doi || "").trim().toLowerCase() === doi,
+    );
+    if (hit)
+      return { action: "skip", reason: "doi-match", existingKey: hit.key };
   }
   let best: { e: ExistingRef; s: number } | null = null;
   for (const e of existing) {

@@ -27,11 +27,11 @@
 
 官方没有公开可依赖的 plan/剩余额度自动识别接口，因此采用显式 `wos.plan` 下拉框：
 
-| plan | 官方限制 | 插件请求间隔 | 插件单次安全上限 |
-| --- | --- | ---: | ---: |
-| Free Trial | 1/s，50/day，无 times-cited | 1100 ms | 50 records |
-| Free Institutional Member | 5/s，5,000/day，有 times-cited | 220 ms | 500 records |
-| Free Institutional Integration | 5/s，20,000/day，有 times-cited | 220 ms | 1,000 records |
+| plan                           | 官方限制                        | 插件请求间隔 | 插件单次安全上限 |
+| ------------------------------ | ------------------------------- | -----------: | ---------------: |
+| Free Trial                     | 1/s，50/day，无 times-cited     |      1100 ms |       50 records |
+| Free Institutional Member      | 5/s，5,000/day，有 times-cited  |       220 ms |      500 records |
+| Free Institutional Integration | 5/s，20,000/day，有 times-cited |       220 ms |    1,000 records |
 
 插件另以 UTC 日期维护保守的本地请求数。该计数不是远端剩余额度，无法看见其他客户端对同一 Key 的使用。
 
@@ -121,29 +121,29 @@ Steps:
 
 ## 进度
 
-| 日期 | 状态 | 证据/调整 |
-| --- | --- | --- |
-| 2026-07-19 | Baseline Passed | `npm run test:unit` 91/91；`npm run build` Passed |
-| 2026-07-19 | Task 0 in progress | 官方未公开 plan/quota 自动探测；改为 plan 下拉框与本地保护 |
-| 2026-07-19 | Task 1 Passed | TDD red 已确认；WoS service 场景 9 个，总计 100/100；build Passed |
-| 2026-07-19 | Task 2 code Passed | MCP schema/handler/filter 与 selfTest 场景已加入；100/100；build Passed；selfTest 待部署执行 |
-| 2026-07-19 | Task 3 code Passed | prefs、password Key、三档 plan、数据库、上限、超时及最小连接测试已实现；build 无 i10n warning |
-| 2026-07-19 | Task 4 in progress | `import_by_identifier` 通用路径足够，零代码修改；README/指南/CHANGELOG/AGENTS 已更新 |
-| 2026-07-19 | Task 5 waiting for Key | XPI 已经 MCP 部署；面板 DOM、工具调用错误路径、DOI/PMID/ISBN 运行时识别均通过；selfTest 29/0/3 |
-| 2026-07-19 | Tutorial updated | 根据 Clarivate Client Types 官方说明，双语指南已明确选择 Public Native/Mobile，并解释 SPA 与 Confidential 的适用边界 |
-| 2026-07-19 | Real API Passed | 面板测试连接后本地计数 1/50；MCP 最小查询命中 8,768、返回 1、使用 1 次请求；回读 2/50；Key/Header 未出现在响应 |
+| 日期       | 状态                      | 证据/调整                                                                                                                       |
+| ---------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-07-19 | Baseline Passed           | `npm run test:unit` 91/91；`npm run build` Passed                                                                               |
+| 2026-07-19 | Task 0 in progress        | 官方未公开 plan/quota 自动探测；改为 plan 下拉框与本地保护                                                                      |
+| 2026-07-19 | Task 1 Passed             | TDD red 已确认；WoS service 场景 9 个，总计 100/100；build Passed                                                               |
+| 2026-07-19 | Task 2 code Passed        | MCP schema/handler/filter 与 selfTest 场景已加入；100/100；build Passed；selfTest 待部署执行                                    |
+| 2026-07-19 | Task 3 code Passed        | prefs、password Key、三档 plan、数据库、上限、超时及最小连接测试已实现；build 无 i10n warning                                   |
+| 2026-07-19 | Task 4 in progress        | `import_by_identifier` 通用路径足够，零代码修改；README/指南/CHANGELOG/AGENTS 已更新                                            |
+| 2026-07-19 | Task 5 waiting for Key    | XPI 已经 MCP 部署；面板 DOM、工具调用错误路径、DOI/PMID/ISBN 运行时识别均通过；selfTest 29/0/3                                  |
+| 2026-07-19 | Tutorial updated          | 根据 Clarivate Client Types 官方说明，双语指南已明确选择 Public Native/Mobile，并解释 SPA 与 Confidential 的适用边界            |
+| 2026-07-19 | Real API Passed           | 面板测试连接后本地计数 1/50；MCP 最小查询命中 8,768、返回 1、使用 1 次请求；回读 2/50；Key/Header 未出现在响应                  |
 | 2026-07-19 | Final verification Passed | `test:unit` 100/100；build Passed；protocol selfTest 29/0/3 且新增日志错误 0；`lint:check` 仍仅受既有 86 文件 Prettier 基线阻塞 |
 
 ## Verification
 
-| 项目 | 状态 | 说明 |
-| --- | --- | --- |
-| Unit tests baseline | Passed | 91 tests |
-| Build baseline | Passed | Zotero plugin build + `tsc --noEmit` |
-| New unit tests | Passed | 9 个 WoS service 场景；总计 100 tests |
-| Lint | Failed (baseline) | 全仓 Prettier 在 86 个既有文件失败；范围 ESLint 仅报既有行 |
-| XPI deployment | Passed | MCP self-upgrade；273,873 bytes 回读一致 |
-| Zotero selfTest | Passed | protocol: 29 passed、0 failed、3 skipped |
-| Preferences UI | Passed | 运行态 DOM 回读所有 WoS 控件、类型、枚举与默认值 |
-| Identifier handoff | Passed | Zotero 运行时识别 DOI、PMID、ISBN；`import_by_identifier` 零修改 |
-| Real Starter API | Passed | Free Trial；面板测试 + MCP 最小查询合计 2/50；Key/Header 未出现在响应 |
+| 项目                | 状态              | 说明                                                                  |
+| ------------------- | ----------------- | --------------------------------------------------------------------- |
+| Unit tests baseline | Passed            | 91 tests                                                              |
+| Build baseline      | Passed            | Zotero plugin build + `tsc --noEmit`                                  |
+| New unit tests      | Passed            | 9 个 WoS service 场景；总计 100 tests                                 |
+| Lint                | Failed (baseline) | 全仓 Prettier 在 86 个既有文件失败；范围 ESLint 仅报既有行            |
+| XPI deployment      | Passed            | MCP self-upgrade；273,873 bytes 回读一致                              |
+| Zotero selfTest     | Passed            | protocol: 29 passed、0 failed、3 skipped                              |
+| Preferences UI      | Passed            | 运行态 DOM 回读所有 WoS 控件、类型、枚举与默认值                      |
+| Identifier handoff  | Passed            | Zotero 运行时识别 DOI、PMID、ISBN；`import_by_identifier` 零修改      |
+| Real Starter API    | Passed            | Free Trial；面板测试 + MCP 最小查询合计 2/50；Key/Header 未出现在响应 |

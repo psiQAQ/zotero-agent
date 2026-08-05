@@ -15,6 +15,7 @@
 ### Task 1: rewriteUrl 纯函数 + 单测
 
 **Files:**
+
 - Create: `src/modules/externalFetch.ts`
 - Test: `test/externalFetch.test.cjs`
 
@@ -27,19 +28,28 @@ const { rewriteUrl, parseMirrorPref } = require(/* 按现有约定 */);
 
 // host 命中 → 替换 host，保留 path/query
 assert.strictEqual(
-  rewriteUrl("https://api.openalex.org/works?filter=doi:10.1/x", { "api.openalex.org": "openalex.example-mirror.org" }),
+  rewriteUrl("https://api.openalex.org/works?filter=doi:10.1/x", {
+    "api.openalex.org": "openalex.example-mirror.org",
+  }),
   "https://openalex.example-mirror.org/works?filter=doi:10.1/x",
 );
 // 未命中 → 原样
-assert.strictEqual(rewriteUrl("https://doi.org/10.1/x", {}), "https://doi.org/10.1/x");
+assert.strictEqual(
+  rewriteUrl("https://doi.org/10.1/x", {}),
+  "https://doi.org/10.1/x",
+);
 // 镜像值带协议 → 尊重之
 assert.strictEqual(
-  rewriteUrl("https://scite.ai/api/v1/x", { "scite.ai": "http://127.0.0.1:8080" }),
+  rewriteUrl("https://scite.ai/api/v1/x", {
+    "scite.ai": "http://127.0.0.1:8080",
+  }),
   "http://127.0.0.1:8080/api/v1/x",
 );
 // pref 解析：坏 JSON → 空表（不炸）
 assert.deepStrictEqual(parseMirrorPref("not json"), {});
-assert.deepStrictEqual(parseMirrorPref('{"a.com":"b.com"}'), { "a.com": "b.com" });
+assert.deepStrictEqual(parseMirrorPref('{"a.com":"b.com"}'), {
+  "a.com": "b.com",
+});
 console.log("externalFetch: ok");
 ```
 
@@ -61,14 +71,18 @@ export function parseMirrorPref(raw: unknown): Record<string, string> {
   }
 }
 
-export function rewriteUrl(url: string, mirrors: Record<string, string>): string {
+export function rewriteUrl(
+  url: string,
+  mirrors: Record<string, string>,
+): string {
   try {
     const u = new URL(url);
     const target = mirrors[u.host];
     if (!target) return url;
     if (/^https?:\/\//i.test(target)) {
       const t = new URL(target);
-      u.protocol = t.protocol; u.host = t.host;
+      u.protocol = t.protocol;
+      u.host = t.host;
     } else {
       u.host = target;
     }
@@ -93,6 +107,7 @@ git commit -m "feat: mirror rewrite + pref parsing for external fetch layer"
 ### Task 2: fetchExternal 包装
 
 **Files:**
+
 - Modify: `src/modules/externalFetch.ts`
 
 - [ ] **Step 1: 实现（timeout + 1 次重试 + 归一化错误）**
@@ -109,23 +124,37 @@ export interface ExternalFetchResult {
   unreachable?: { host: string; reason: string; hint: string };
 }
 
-export async function fetchExternal(url: string, opts: {
-  method?: string; headers?: Record<string, string>; body?: string;
-  timeoutMs?: number; parse?: "json" | "text" | "none"; redirect?: RequestRedirect;
-} = {}): Promise<ExternalFetchResult> {
+export async function fetchExternal(
+  url: string,
+  opts: {
+    method?: string;
+    headers?: Record<string, string>;
+    body?: string;
+    timeoutMs?: number;
+    parse?: "json" | "text" | "none";
+    redirect?: RequestRedirect;
+  } = {},
+): Promise<ExternalFetchResult> {
   const mirrors = parseMirrorPref(Zotero.Prefs.get(PREF_MIRRORS, true));
   const target = rewriteUrl(url, mirrors);
   const attempt = async (): Promise<ExternalFetchResult> => {
     const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), opts.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+    const timer = setTimeout(
+      () => ctl.abort(),
+      opts.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+    );
     try {
       const resp = await fetch(target, {
-        method: opts.method ?? "GET", headers: opts.headers, body: opts.body,
-        redirect: opts.redirect, signal: ctl.signal,
+        method: opts.method ?? "GET",
+        headers: opts.headers,
+        body: opts.body,
+        redirect: opts.redirect,
+        signal: ctl.signal,
       });
       const out: ExternalFetchResult = { ok: resp.ok, status: resp.status };
       if (opts.parse === "json") out.json = await resp.json().catch(() => null);
-      else if (opts.parse === "text") out.text = await resp.text().catch(() => "");
+      else if (opts.parse === "text")
+        out.text = await resp.text().catch(() => "");
       return out;
     } finally {
       clearTimeout(timer);
@@ -137,11 +166,24 @@ export async function fetchExternal(url: string, opts: {
     try {
       return await attempt(); // ponytail: one blind retry; backoff/jitter if flakiness shows up in practice
     } catch (e: any) {
-      const host = (() => { try { return new URL(target).host; } catch { return target; } })();
-      return { ok: false, unreachable: {
-        host, reason: e?.name === "AbortError" ? `timeout after ${opts.timeoutMs ?? DEFAULT_TIMEOUT_MS}ms` : (e?.message ?? String(e)),
-        hint: `Host unreachable from this network. You can map it to a mirror via the ${PREF_MIRRORS} pref (JSON: {"${host}": "mirror.host"}).`,
-      }};
+      const host = (() => {
+        try {
+          return new URL(target).host;
+        } catch {
+          return target;
+        }
+      })();
+      return {
+        ok: false,
+        unreachable: {
+          host,
+          reason:
+            e?.name === "AbortError"
+              ? `timeout after ${opts.timeoutMs ?? DEFAULT_TIMEOUT_MS}ms`
+              : (e?.message ?? String(e)),
+          hint: `Host unreachable from this network. You can map it to a mirror via the ${PREF_MIRRORS} pref (JSON: {"${host}": "mirror.host"}).`,
+        },
+      };
     }
   }
 }
@@ -161,6 +203,7 @@ git commit -m "feat: fetchExternal wrapper (timeout, retry, structured unreachab
 ### Task 3: 迁移现有调用点
 
 **Files:**
+
 - Modify: `src/modules/scholarlyService.ts`（scite / OpenAlex，`checkRetractions`:35、`findRelatedPapers`:96）
 - Modify: `src/modules/streamableMCPServer.ts`（`case 'enrich_item_metadata'` 的 doi.org / OpenAlex 调用、`case 'find_doi'` 的 CrossRef 调用）
 - Modify: `src/modules/pdfProcessor.ts`、`src/modules/importService.ts`（先 `grep -n "fetch(\|Zotero.HTTP" src/modules/` 列全清单，逐个改）
@@ -188,11 +231,13 @@ git commit -m "refactor: route all outbound API calls through fetchExternal"
 ### Task 4: 真机验证 + selfTest + 文档
 
 **Files:**
+
 - Modify: `src/modules/selfTest.ts`、`README.md`
 
 - [ ] **Step 1: 部署后真机三连**
 
 `npm run build && node scripts/deploy-live.mjs`，然后：
+
 1. `find_related_papers`（OpenAlex 可达路径）→ 正常返回；
 2. `check_retractions` 小范围 → 可达则正常，不可达则返回带 `hint`（含 pref 名）的 unreachable——比之前多出镜像指引；
 3. 经 `run_javascript` 设置 mirrors pref 指向一个不存在的 host（如 `{"api.openalex.org":"127.0.0.1:1"}`），再跑 `find_related_papers` 应快速返回 unreachable（验证 rewrite 生效 + timeout 生效），**测完清掉 pref**。
@@ -200,9 +245,12 @@ git commit -m "refactor: route all outbound API calls through fetchExternal"
 - [ ] **Step 2: selfTest 场景**
 
 ```ts
-await t.scenario("external API failures surface as structured unreachable with mirror hint", async () => {
-  // 复用 Step 1.3 的思路：临时设 mirrors pref → 调工具 → 断言 unreachable.hint 含 pref 名 → finally 恢复 pref
-});
+await t.scenario(
+  "external API failures surface as structured unreachable with mirror hint",
+  async () => {
+    // 复用 Step 1.3 的思路：临时设 mirrors pref → 调工具 → 断言 unreachable.hint 含 pref 名 → finally 恢复 pref
+  },
+);
 ```
 
 - [ ] **Step 3: 全量回归** → `Zotero.ZoteroAgentSelfTest.run('protocol')` 全 passed

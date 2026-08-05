@@ -42,11 +42,11 @@
 
 **版本控制**靠 `npm version`（一步做三件事：改 `package.json` 的 version、建一个 commit、打 tag `v<version>`）。semver = **主.次.补丁** = 破坏性改动 . 向后兼容新功能 . 向后兼容修复：
 
-| 命令 | 效果（从 1.8.2） | 用途 |
-|---|---|---|
-| `npm run release` | `npm version patch` → 1.8.**3** | 补丁（bugfix） |
-| `npm version minor && git push --follow-tags` | 1.**9**.0 | 次版本（新功能，兼容） |
-| `npm version major && git push --follow-tags` | **2**.0.0 | 主版本（破坏性） |
+| 命令                                          | 效果（从 1.8.2）                | 用途                   |
+| --------------------------------------------- | ------------------------------- | ---------------------- |
+| `npm run release`                             | `npm version patch` → 1.8.**3** | 补丁（bugfix）         |
+| `npm version minor && git push --follow-tags` | 1.**9**.0                       | 次版本（新功能，兼容） |
+| `npm version major && git push --follow-tags` | **2**.0.0                       | 主版本（破坏性）       |
 
 `release` script 写死 patch；发 minor / major 手动跑 `npm version minor|major`。
 
@@ -55,6 +55,7 @@
 **Actions 在云端 build，不是本地。** `runs-on: ubuntu-latest` = GitHub 托管的 Ubuntu 虚拟机：checkout → `npm ci` → `npm run build` → `npm run prepare-release`（生成 update.json）→ 创建 GitHub Release，把 `zotero-agent-<version>.xpi` + `update.json` 作为附件上传。你本地只做 `npm version` + push，build 全在云端。（对比 §3 的 `deploy-live` 是**本地** build，用于开发调试快速部署；CI 云端 build 用于对外分发，两条线独立。）
 
 **update.json 是什么：**
+
 - **来源**：`scripts/prepare-release.js` 在 CI 里**生成**，不手写、不提交（已 gitignore）
 - **内容**：Zotero 的自动更新清单 —— `{ addons: { "<addonID>": { updates: [{ version, update_link, applications.zotero.strict_min/max_version }] } } }`。version 从 package.json 读，update_link 指向本次 Release 的 xpi
 - **作用**：Zotero 客户端按插件 manifest 里的 `update_url`（= `github.com/psiQAQ/zotero-agent/releases/latest/download/update.json`，`releases/latest` 是活链接，永远指最新 Release）读它，比对版本决定是否自动下载升级
@@ -66,28 +67,33 @@
 ## 5. Zotero 内部 JS API 速记（`run_javascript` 直接用这套）
 
 ```js
-const libID = Zotero.Libraries.userLibraryID;               // 进程内 = 1
-const cid = k => Zotero.Collections.getIDFromLibraryAndKey(libID, k);   // 8 字符 key → id
-const iid = k => Zotero.Items.getIDFromLibraryAndKey(libID, k);
+const libID = Zotero.Libraries.userLibraryID; // 进程内 = 1
+const cid = (k) => Zotero.Collections.getIDFromLibraryAndKey(libID, k); // 8 字符 key → id
+const iid = (k) => Zotero.Items.getIDFromLibraryAndKey(libID, k);
 
 // 集合改名 / 改父 / 删除（eraseTx 硬删除，级联子集合，无回收站，不可撤销）
-const c = await Zotero.Collections.getAsync(cid('KEY123AB'));
-c.name = 'New Name'; c.parentID = cid('PARENT'); await c.saveTx();
-await c.eraseTx();  // 先校验 c.getChildItems(true).length===0 && c.getChildCollections().length===0
+const c = await Zotero.Collections.getAsync(cid("KEY123AB"));
+c.name = "New Name";
+c.parentID = cid("PARENT");
+await c.saveTx();
+await c.eraseTx(); // 先校验 c.getChildItems(true).length===0 && c.getChildCollections().length===0
 
 // 条目改集合 / tag
-const item = await Zotero.Items.getAsync(iid('ITEMKEY1'));
-item.setCollections([cid('NEW_COLL')]);       // 全替换
-item.addTag('New Tag'); item.removeTag('Old Tag'); await item.saveTx();
+const item = await Zotero.Items.getAsync(iid("ITEMKEY1"));
+item.setCollections([cid("NEW_COLL")]); // 全替换
+item.addTag("New Tag");
+item.removeTag("Old Tag");
+await item.saveTx();
 
 // 全局 tag 改名（同名自动合并，保留条目关联）/ 删除
-await Zotero.Tags.rename(libID, 'old tag', 'Old Tag');
-const tagID = Zotero.Tags.getID('Xxx'); if (tagID) await Zotero.Tags.removeFromLibrary(libID, [tagID]);
+await Zotero.Tags.rename(libID, "old tag", "Old Tag");
+const tagID = Zotero.Tags.getID("Xxx");
+if (tagID) await Zotero.Tags.removeFromLibrary(libID, [tagID]);
 
 // 全库遍历
 for (const id of await Zotero.Items.getAllIDs(libID)) {
   const it = await Zotero.Items.getAsync(id);
-  if (!it.isRegularItem()) continue;           // 跳过 note / attachment
+  if (!it.isRegularItem()) continue; // 跳过 note / attachment
 }
 ```
 

@@ -13,15 +13,15 @@
 
 Zotero 条目的元数据质量问题大致分为六类，八个插件正好对应这六个方向（多数插件只专注其中一两个）：
 
-| 问题 | 典型表现 | 主攻插件 |
-|---|---|---|
-| **字段缺失** | 有标题没作者 / 没期刊 / 没摘要 / 没年份 | metadata-hunter、ZotMeta、zotadata、doi-finder |
-| **缺 DOI / DOI 反查** | 条目没有 DOI，需要用标题+作者反查 | doi-finder、doi-fix、metadata-hunter、ZotMeta |
-| **DOI 错误 / 失效** | DOI 写错、指向错误文献、需校验修复 | doi-fix（唯一真正「改对」的）、format-metadata（校验+短长转换） |
-| **期刊缩写不规范** | 需要 ISO4 / LTWA 标准缩写填 `Journal Abbr` | format-metadata、updateifsE |
-| **缺影响因子 / 分区** | 想在条目里标注 IF、JCR 分区、中科院分区 | updateifsE（唯一） |
-| **中文文献元数据差** | 知网 / 万方导入的中文文献字段残缺、姓名格式乱 | jasminum（唯一抓中文源）、format-metadata（中文清洗） |
-| **格式脏乱** | 标题大小写、页码、日期、作者格式不统一 | format-metadata（唯一系统性 linter） |
+| 问题                  | 典型表现                                      | 主攻插件                                                        |
+| --------------------- | --------------------------------------------- | --------------------------------------------------------------- |
+| **字段缺失**          | 有标题没作者 / 没期刊 / 没摘要 / 没年份       | metadata-hunter、ZotMeta、zotadata、doi-finder                  |
+| **缺 DOI / DOI 反查** | 条目没有 DOI，需要用标题+作者反查             | doi-finder、doi-fix、metadata-hunter、ZotMeta                   |
+| **DOI 错误 / 失效**   | DOI 写错、指向错误文献、需校验修复            | doi-fix（唯一真正「改对」的）、format-metadata（校验+短长转换） |
+| **期刊缩写不规范**    | 需要 ISO4 / LTWA 标准缩写填 `Journal Abbr`    | format-metadata、updateifsE                                     |
+| **缺影响因子 / 分区** | 想在条目里标注 IF、JCR 分区、中科院分区       | updateifsE（唯一）                                              |
+| **中文文献元数据差**  | 知网 / 万方导入的中文文献字段残缺、姓名格式乱 | jasminum（唯一抓中文源）、format-metadata（中文清洗）           |
+| **格式脏乱**          | 标题大小写、页码、日期、作者格式不统一        | format-metadata（唯一系统性 linter）                            |
 
 ### 功能分型（理解全局的关键）
 
@@ -41,38 +41,39 @@ Zotero 条目的元数据质量问题大致分为六类，八个插件正好对�
 
 ✓✓=核心强项｜✓=具备｜〜=部分 / 附带｜✗=无
 
-| 插件 | 元数据补全 | 格式化清洗 | 查重 | DOI 反查 | DOI 修复 | 期刊缩写 | 影响因子 | 中文支持 |
-|---|---|---|---|---|---|---|---|---|
-| **metadata-hunter** | ✓（+预印本升级） | 〜（仅填空字段） | ✗ | ✓ | ✗ | ✗ | ✗ | ✗ |
-| **zotadata** | ✓✓（多源+ISBN） | 〜（作者去重等） | ✗¹ | ✓ | ✗ | ✗ | ✗ | 〜（界面中文，源仅英文） |
-| **ZotMeta** | ✓（DOI/ISBN/arXiv） | ✗ | ✗ | ✓ | ✗ | ✗ | ✗ | ✗ |
-| **format-metadata** | ✓（多源） | ✓✓（50+ 规则） | ✓（导入时检测） | ✓ | ✓（校验+短长转换）² | ✓✓（LTWA+JabRef） | ✗ | ✓✓（拼音/高校/语言） |
-| **doi-fix** | ✗（只碰 DOI） | ✗ | ✗ | ✓ | ✓✓（查/改/验）² | ✗ | ✗ | ✗ |
-| **doi-finder** | ✓（+摘要） | ✗ | ✗ | ✓ | ✗ | ✗ | ✗ | 〜（界面简中） |
-| **jasminum** | ✓✓（中文源） | 〜（中文姓名拆合） | ✗ | ✗ | ✗ | ✗ | ✗ | ✓✓（知网/万方/维普） |
-| **updateifsE** | ✓（期刊指标字段） | 〜（大小写工具） | ✗ | ✗ | ✗ | ✓（5000+ 内置表） | ✓✓（核心） | ✓（中文 IF/分区） |
+| 插件                | 元数据补全          | 格式化清洗         | 查重            | DOI 反查 | DOI 修复            | 期刊缩写          | 影响因子   | 中文支持                 |
+| ------------------- | ------------------- | ------------------ | --------------- | -------- | ------------------- | ----------------- | ---------- | ------------------------ |
+| **metadata-hunter** | ✓（+预印本升级）    | 〜（仅填空字段）   | ✗               | ✓        | ✗                   | ✗                 | ✗          | ✗                        |
+| **zotadata**        | ✓✓（多源+ISBN）     | 〜（作者去重等）   | ✗¹              | ✓        | ✗                   | ✗                 | ✗          | 〜（界面中文，源仅英文） |
+| **ZotMeta**         | ✓（DOI/ISBN/arXiv） | ✗                  | ✗               | ✓        | ✗                   | ✗                 | ✗          | ✗                        |
+| **format-metadata** | ✓（多源）           | ✓✓（50+ 规则）     | ✓（导入时检测） | ✓        | ✓（校验+短长转换）² | ✓✓（LTWA+JabRef） | ✗          | ✓✓（拼音/高校/语言）     |
+| **doi-fix**         | ✗（只碰 DOI）       | ✗                  | ✗               | ✓        | ✓✓（查/改/验）²     | ✗                 | ✗          | ✗                        |
+| **doi-finder**      | ✓（+摘要）          | ✗                  | ✗               | ✓        | ✗                   | ✗                 | ✗          | 〜（界面简中）           |
+| **jasminum**        | ✓✓（中文源）        | 〜（中文姓名拆合） | ✗               | ✗        | ✗                   | ✗                 | ✗          | ✓✓（知网/万方/维普）     |
+| **updateifsE**      | ✓（期刊指标字段）   | 〜（大小写工具）   | ✗               | ✗        | ✗                   | ✓（5000+ 内置表） | ✓✓（核心） | ✓（中文 IF/分区）        |
 
 > ¹ zotadata 只有「避免重复下载 PDF」和「同条目内作者列表去重」，**没有全库查重工具**。
 > ² 「DOI 修复」两种含义要区分：`doi-fix` 是真正的**坏 DOI → 重新反查 → 替换**（并备份旧值）；`format-metadata` 是 DOI **校验 + 短长格式转换**（规范化，非重新反查）。
 
 ### 2.2 数据源 / 技术栈 / 许可 / 维护
 
-| 插件 | 主要数据源 | 触发方式 | 语言 / 技术栈 | 许可证 | Zotero 兼容 | 版本 / 活跃度 |
-|---|---|---|---|---|---|---|
-| **metadata-hunter** | CrossRef、OpenAlex、Semantic Scholar、DBLP、arXiv、PubMed(eutils) | 右键 / 工具栏 / 快捷键 / 全库 | TS + esbuild（自建脚本，**不用** toolkit） | EUPL-1.2 | 6.999–9.* | v0.5.0（早期） |
-| **zotadata** | CrossRef、OpenAlex、Semantic Scholar、OpenLibrary、Google Books、DBLP；PDF 源：Unpaywall/arXiv/CORE/Libgen/Sci-Hub/IA | 右键 / 批量 / 进度弹窗 | TS + zotero-plugin-toolkit 5 + scaffold + Vitest | AGPL-3.0 | 8.0–9.* | v1.5.x（活跃） |
-| **ZotMeta** | doi.org 内容协商（CSL JSON）、OpenLibrary、arXiv | 右键菜单 | JS（bootstrap 老式）+ Makefile | MIT | 7.0–9.0.* | v2.0（稳定 / 低频） |
-| **format-metadata** | Semantic Scholar、arXiv、shortdoi.org、doi.org handle、abbreviso(LTWA)、Zotero Translate（含 CrossRef）；本地 JabRef/高校/语言表 | **导入自动** / 右键 / 快捷键 / 工具栏 | TS + toolkit 5 + scaffold + Vitest/Mocha | AGPL-3.0 | 7.999–10.999 | v3.3.0（活跃） |
-| **doi-fix** | 仅 CrossRef（OpenURL + REST） | 右键子菜单 / 批量 | JS（bootstrap 老式）+ PowerShell 构建 | MIT | 7.0–10.* | v1.1.6（活跃，含回归测试） |
-| **doi-finder** | CrossRef + Semantic Scholar + PubMed + OpenAlex | 右键 / 工具栏 / 快捷键 / 新增自动 | TS + toolkit 2.x + scaffold | AGPL-3.0 | 7.0–9.0.* | v0.0.2（实验期） |
-| **jasminum** | 知网 CNKI、万方、维普（网页抓取，含海外/大陆路由） | 右键（中文 PDF / 快照） | TS + toolkit 5 + scaffold + pdf-lib | AGPL-3.0 | 9.0.3–10.* | v1.1.37（活跃） |
-| **updateifsE** | easyScholar API（需密钥）、中科院分区 API（硬编码 IP）、南农大 API；本地缩写表 | 右键 / 快捷键 / 新增自动 / 工具箱批量 | TS + toolkit 4 + scaffold | AGPL-3.0 | 6.999–9.9.999 | v0.21.0（活跃） |
+| 插件                | 主要数据源                                                                                                                       | 触发方式                              | 语言 / 技术栈                                    | 许可证   | Zotero 兼容   | 版本 / 活跃度              |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- | ------------------------------------------------ | -------- | ------------- | -------------------------- |
+| **metadata-hunter** | CrossRef、OpenAlex、Semantic Scholar、DBLP、arXiv、PubMed(eutils)                                                                | 右键 / 工具栏 / 快捷键 / 全库         | TS + esbuild（自建脚本，**不用** toolkit）       | EUPL-1.2 | 6.999–9.\*    | v0.5.0（早期）             |
+| **zotadata**        | CrossRef、OpenAlex、Semantic Scholar、OpenLibrary、Google Books、DBLP；PDF 源：Unpaywall/arXiv/CORE/Libgen/Sci-Hub/IA            | 右键 / 批量 / 进度弹窗                | TS + zotero-plugin-toolkit 5 + scaffold + Vitest | AGPL-3.0 | 8.0–9.\*      | v1.5.x（活跃）             |
+| **ZotMeta**         | doi.org 内容协商（CSL JSON）、OpenLibrary、arXiv                                                                                 | 右键菜单                              | JS（bootstrap 老式）+ Makefile                   | MIT      | 7.0–9.0.\*    | v2.0（稳定 / 低频）        |
+| **format-metadata** | Semantic Scholar、arXiv、shortdoi.org、doi.org handle、abbreviso(LTWA)、Zotero Translate（含 CrossRef）；本地 JabRef/高校/语言表 | **导入自动** / 右键 / 快捷键 / 工具栏 | TS + toolkit 5 + scaffold + Vitest/Mocha         | AGPL-3.0 | 7.999–10.999  | v3.3.0（活跃）             |
+| **doi-fix**         | 仅 CrossRef（OpenURL + REST）                                                                                                    | 右键子菜单 / 批量                     | JS（bootstrap 老式）+ PowerShell 构建            | MIT      | 7.0–10.\*     | v1.1.6（活跃，含回归测试） |
+| **doi-finder**      | CrossRef + Semantic Scholar + PubMed + OpenAlex                                                                                  | 右键 / 工具栏 / 快捷键 / 新增自动     | TS + toolkit 2.x + scaffold                      | AGPL-3.0 | 7.0–9.0.\*    | v0.0.2（实验期）           |
+| **jasminum**        | 知网 CNKI、万方、维普（网页抓取，含海外/大陆路由）                                                                               | 右键（中文 PDF / 快照）               | TS + toolkit 5 + scaffold + pdf-lib              | AGPL-3.0 | 9.0.3–10.\*   | v1.1.37（活跃）            |
+| **updateifsE**      | easyScholar API（需密钥）、中科院分区 API（硬编码 IP）、南农大 API；本地缩写表                                                   | 右键 / 快捷键 / 新增自动 / 工具箱批量 | TS + toolkit 4 + scaffold                        | AGPL-3.0 | 6.999–9.9.999 | v0.21.0（活跃）            |
 
 要点速读：
+
 - **数据源阵营**：西文学术源高度趋同（CrossRef / OpenAlex / Semantic Scholar / arXiv 反复出现）；差异化的是——ZotMeta 走 **doi.org 内容协商**（而非直连 CrossRef API）、jasminum 走**中文数据库网页抓取**、updateifsE 走 **easyScholar 期刊评价 API**、zotadata 额外接**一大批 PDF 全文源**。
 - **技术栈两代分野**：`ZotMeta`、`doi-fix` 是老式 bootstrap.js（无 TS、无 toolkit、脚本 / Makefile 构建）；其余六个是现代 `zotero-plugin-scaffold + zotero-plugin-toolkit` TS 工程。
 - **许可证**：MIT（ZotMeta、doi-fix，商用友好）；AGPL-3.0（zotadata、format-metadata、doi-finder、jasminum、updateifsE，强 copyleft）；EUPL-1.2（metadata-hunter，欧盟公共许可）。
-- **Zotero 版本**：最激进的 format-metadata（到 10.999）、doi-fix（到 10.*）、jasminum（到 10.*）已看向 Zotero 10；zotadata 放弃了 7（8.0 起）；jasminum 门槛最高（9.0.3 起）。
+- **Zotero 版本**：最激进的 format-metadata（到 10.999）、doi-fix（到 10._）、jasminum（到 10._）已看向 Zotero 10；zotadata 放弃了 7（8.0 起）；jasminum 门槛最高（9.0.3 起）。
 
 ---
 
@@ -158,13 +159,13 @@ Zotero 条目的元数据质量问题大致分为六类，八个插件正好对�
 
 ### 4.2 典型组合方案
 
-| 场景 | 推荐组合 | 分工 |
-|---|---|---|
-| **西文库 · 轻量** | `doi-finder` 或 `metadata-hunter` + `format-metadata` | 前者补 DOI / 摘要，后者清洗格式 + 期刊缩写 |
-| **西文库 · 全能** | `zotadata` + `format-metadata` + `updateifsE` | 补全 + 找 PDF｜格式清洗｜影响因子 |
-| **DOI 数据治理** | `doi-fix`（+ `doi-finder`） | 修 / 验已有 DOI｜反查缺失 DOI |
-| **中文文献库** | `jasminum` + `format-metadata`（+ `updateifsE`） | 抓知网元数据｜中文姓名 / 拼音清洗｜中文期刊 IF / 分区 |
-| **投稿 / 评估导向** | `format-metadata` + `updateifsE` | LTWA 期刊缩写规范化｜IF / 分区标注 |
+| 场景                | 推荐组合                                              | 分工                                                  |
+| ------------------- | ----------------------------------------------------- | ----------------------------------------------------- |
+| **西文库 · 轻量**   | `doi-finder` 或 `metadata-hunter` + `format-metadata` | 前者补 DOI / 摘要，后者清洗格式 + 期刊缩写            |
+| **西文库 · 全能**   | `zotadata` + `format-metadata` + `updateifsE`         | 补全 + 找 PDF｜格式清洗｜影响因子                     |
+| **DOI 数据治理**    | `doi-fix`（+ `doi-finder`）                           | 修 / 验已有 DOI｜反查缺失 DOI                         |
+| **中文文献库**      | `jasminum` + `format-metadata`（+ `updateifsE`）      | 抓知网元数据｜中文姓名 / 拼音清洗｜中文期刊 IF / 分区 |
+| **投稿 / 评估导向** | `format-metadata` + `updateifsE`                      | LTWA 期刊缩写规范化｜IF / 分区标注                    |
 
 ### 4.3 一句话结论
 

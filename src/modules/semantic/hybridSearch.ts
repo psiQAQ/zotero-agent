@@ -10,16 +10,32 @@ export function rrfFuse(
   keyword: Array<{ itemKey: string }>,
   wSem: number,
   wKey: number,
-): Array<{ itemKey: string; score: number; inSemantic: boolean; inKeyword: boolean }> {
-  const scores = new Map<string, { score: number; inSemantic: boolean; inKeyword: boolean }>();
+): Array<{
+  itemKey: string;
+  score: number;
+  inSemantic: boolean;
+  inKeyword: boolean;
+}> {
+  const scores = new Map<
+    string,
+    { score: number; inSemantic: boolean; inKeyword: boolean }
+  >();
   semantic.forEach((r, rank) => {
-    const e = scores.get(r.itemKey) ?? { score: 0, inSemantic: false, inKeyword: false };
+    const e = scores.get(r.itemKey) ?? {
+      score: 0,
+      inSemantic: false,
+      inKeyword: false,
+    };
     e.score += wSem / (RRF_K + rank + 1);
     e.inSemantic = true;
     scores.set(r.itemKey, e);
   });
   keyword.forEach((r, rank) => {
-    const e = scores.get(r.itemKey) ?? { score: 0, inSemantic: false, inKeyword: false };
+    const e = scores.get(r.itemKey) ?? {
+      score: 0,
+      inSemantic: false,
+      inKeyword: false,
+    };
     e.score += wKey / (RRF_K + rank + 1);
     e.inKeyword = true;
     scores.set(r.itemKey, e);
@@ -33,7 +49,11 @@ export function rrfFuse(
  * Heuristic query analysis (ZotSeek analyzeQuery): exact-lookup signals boost keyword
  * weight, conceptual signals boost semantic. Weights clamp to [0.2, 0.8].
  */
-export function analyzeQuery(q: string): { wSem: number; wKey: number; reason: string } {
+export function analyzeQuery(q: string): {
+  wSem: number;
+  wKey: number;
+  reason: string;
+} {
   const query = String(q || "").trim();
   let wKey = 0.5;
   const reasons: string[] = [];
@@ -71,5 +91,9 @@ export function analyzeQuery(q: string): { wSem: number; wKey: number; reason: s
 
   wKey = Math.min(0.8, Math.max(0.2, wKey));
   // ponytail: clamp wSem too — 1-0.8 is 0.19999...96 in IEEE 754, not 0.2
-  return { wSem: Math.min(0.8, Math.max(0.2, 1 - wKey)), wKey, reason: reasons.join(", ") || "neutral" };
+  return {
+    wSem: Math.min(0.8, Math.max(0.2, 1 - wKey)),
+    wKey,
+    reason: reasons.join(", ") || "neutral",
+  };
 }

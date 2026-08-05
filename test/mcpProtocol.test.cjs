@@ -1,6 +1,6 @@
-const test = require('node:test');
-const assert = require('node:assert');
-const { negotiateProtocolVersion } = require('../.tmp-test/mcpProtocol.js');
+const test = require("node:test");
+const assert = require("node:assert");
+const { negotiateProtocolVersion } = require("../.tmp-test/mcpProtocol.js");
 
 test("negotiateProtocolVersion echoes known versions", () => {
   assert.equal(negotiateProtocolVersion("2024-11-05"), "2024-11-05");

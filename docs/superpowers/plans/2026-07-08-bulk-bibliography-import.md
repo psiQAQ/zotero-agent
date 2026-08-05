@@ -26,8 +26,12 @@ tr.setString(bib);
 const translators = await tr.getTranslators();
 if (!translators.length) return { error: "no translator matched" };
 tr.setTranslator(translators[0]);
-const items = await tr.translate({ libraryID: false });  // 关键：false = 不写库
-return { translator: translators[0].label, count: items.length, first: items[0] };
+const items = await tr.translate({ libraryID: false }); // 关键：false = 不写库
+return {
+  translator: translators[0].label,
+  count: items.length,
+  first: items[0],
+};
 ```
 
 Expected: `translator: "BibTeX"`, `count: 2`，`first` 含 title/creators/DOI 字段。**记录返回 item JSON 的字段形状**（后续查重与写库都依赖它）。同法验证 RIS 与 CSL-JSON 各一小段。
@@ -50,11 +54,18 @@ git commit -m "docs: record Zotero.Translate.Import behavior probe results"
    - 返回 item JSON 的确切形状（三种格式一致）：
      ```json
      {
-       "itemType": "journalArticle",            // Zotero 类型名字符串（@inproceedings → "conferencePaper"）
-       "creators": [{ "firstName": "John", "lastName": "Doe", "creatorType": "author" }],
-       "title": "Sample One", "DOI": "10.1234/s1", "date": "2024",
-       "notes": [], "tags": [], "seeAlso": [], "attachments": [],
-       "itemID": "a1"                            // BibTeX cite key / CSL id；RIS 无此字段。非 Zotero key，查重时忽略
+       "itemType": "journalArticle", // Zotero 类型名字符串（@inproceedings → "conferencePaper"）
+       "creators": [
+         { "firstName": "John", "lastName": "Doe", "creatorType": "author" }
+       ],
+       "title": "Sample One",
+       "DOI": "10.1234/s1",
+       "date": "2024",
+       "notes": [],
+       "tags": [],
+       "seeAlso": [],
+       "attachments": [],
+       "itemID": "a1" // BibTeX cite key / CSL id；RIS 无此字段。非 Zotero key，查重时忽略
      }
      ```
      CSL-JSON 来源的 creators 会多带 `creatorTypeID`。**DOI 缺失时字段整个不存在**（不是空串），查重取值写 `p.DOI || ""`。
@@ -74,6 +85,7 @@ git commit -m "docs: record Zotero.Translate.Import behavior probe results"
 ### Task 2: 幂等查重纯函数 + 单测
 
 **Files:**
+
 - Modify: `src/modules/importService.ts`
 - Test: `test/importDedup.test.cjs`
 
@@ -94,9 +106,17 @@ assert.deepStrictEqual(
   { action: "skip", reason: "doi-match", existingKey: "K1" },
 );
 // 无 DOI、标题高相似 → skip（阈值复用 find_doi 的 0.86）
-assert.strictEqual(classifyIncoming({ doi: "", title: "An Existing Paper about Gaze" }, existing).action, "skip");
+assert.strictEqual(
+  classifyIncoming({ doi: "", title: "An Existing Paper about Gaze" }, existing)
+    .action,
+  "skip",
+);
 // 全新 → import
-assert.strictEqual(classifyIncoming({ doi: "10.9/new", title: "Brand New Work" }, existing).action, "import");
+assert.strictEqual(
+  classifyIncoming({ doi: "10.9/new", title: "Brand New Work" }, existing)
+    .action,
+  "import",
+);
 console.log("importDedup: ok");
 ```
 
@@ -105,20 +125,26 @@ console.log("importDedup: ok");
 - [x] **Step 3: 实现 classifyIncoming（放 importService.ts；标题相似度 import 自 titleSimilarity.ts 的既有导出——先打开该文件确认函数名与签名再引用）**
 
 ```ts
-export interface ExistingRef { key: string; doi: string; title: string; }
+export interface ExistingRef {
+  key: string;
+  doi: string;
+  title: string;
+}
 export function classifyIncoming(
   incoming: { doi: string; title: string },
   existing: ExistingRef[],
 ): { action: "skip" | "import"; reason?: string; existingKey?: string } {
   const doi = (incoming.doi || "").trim().toLowerCase();
   if (doi) {
-    const hit = existing.find(e => e.doi.trim().toLowerCase() === doi);
-    if (hit) return { action: "skip", reason: "doi-match", existingKey: hit.key };
+    const hit = existing.find((e) => e.doi.trim().toLowerCase() === doi);
+    if (hit)
+      return { action: "skip", reason: "doi-match", existingKey: hit.key };
   }
   const best = existing
-    .map(e => ({ e, s: titleSimilarity(incoming.title, e.title) }))
+    .map((e) => ({ e, s: titleSimilarity(incoming.title, e.title) }))
     .sort((a, b) => b.s - a.s)[0];
-  if (best && best.s >= 0.86) return { action: "skip", reason: "title-match", existingKey: best.e.key };
+  if (best && best.s >= 0.86)
+    return { action: "skip", reason: "title-match", existingKey: best.e.key };
   return { action: "import" };
 }
 ```
@@ -137,6 +163,7 @@ git commit -m "feat: incoming-item dedup classifier for bulk import"
 ### Task 3: importBibliography 服务函数
 
 **Files:**
+
 - Modify: `src/modules/importService.ts`
 
 - [x] **Step 1: 实现（骨架，Task 1 探明的字段形状代入）**
@@ -187,6 +214,7 @@ git commit -m "feat: importBibliography service (parse, dedup-plan, confirm-writ
 ### Task 4: 工具 schema + handler + 真机验证
 
 **Files:**
+
 - Modify: `src/modules/streamableMCPServer.ts`
 
 - [x] **Step 1: schema**
@@ -226,17 +254,26 @@ git commit -m "feat: import_bibliography tool (BibTeX/RIS/CSL-JSON, idempotent, 
 ### Task 5: selfTest + 文档收尾
 
 **Files:**
+
 - Modify: `src/modules/selfTest.ts`、`README.md`、`CLAUDE.md`
 
 - [x] **Step 1: selfTest 场景（dry-run，无网络依赖，最稳的一类场景）**
 
 ```ts
-await t.scenario("import_bibliography dry-run parses and plans without writing", async () => {
-  const bib = "@article{x1, title={SelfTest Sample}, author={Test, A}, year={2024}}";
-  const r = await call("tools/call", { name: "import_bibliography", arguments: { content: bib } });
-  const body = JSON.parse(r.result.content[0].text);
-  if (body.dryRun !== true || body.parsed !== 1) throw new Error(`unexpected: ${JSON.stringify(body)}`);
-});
+await t.scenario(
+  "import_bibliography dry-run parses and plans without writing",
+  async () => {
+    const bib =
+      "@article{x1, title={SelfTest Sample}, author={Test, A}, year={2024}}";
+    const r = await call("tools/call", {
+      name: "import_bibliography",
+      arguments: { content: bib },
+    });
+    const body = JSON.parse(r.result.content[0].text);
+    if (body.dryRun !== true || body.parsed !== 1)
+      throw new Error(`unexpected: ${JSON.stringify(body)}`);
+  },
+);
 ```
 
 - [ ] **Step 2: 全量回归** → deploy + `Zotero.ZoteroAgentSelfTest.run('protocol')` 全 passed

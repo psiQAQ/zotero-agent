@@ -48,7 +48,10 @@ export async function checkRetractions(opts: {
     let resp: any;
     try {
       resp = await Zotero.HTTP.request("POST", "https://api.scite.ai/papers", {
-        headers: { "Accept": "application/json", "Content-Type": "application/json" },
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+        },
         body: JSON.stringify(batch), // bare array of DOIs per scite_client.py
         responseType: "json",
         timeout: 30000,
@@ -56,7 +59,9 @@ export async function checkRetractions(opts: {
     } catch (e: any) {
       throw new Error(
         `scite.ai unreachable (${e?.message ?? e}) — try again later` +
-        (i > 0 ? ` (checked ${i} of ${all.length} DOIs so far, results discarded)` : ""),
+          (i > 0
+            ? ` (checked ${i} of ${all.length} DOIs so far, results discarded)`
+            : ""),
       );
     }
     // resp.response is the parsed JSON; .papers is the DOI→paper map
@@ -69,7 +74,10 @@ export async function checkRetractions(opts: {
         itemKey: item?.key,
         title: item?.getField?.("title"),
         doi: doiLower,
-        notices: notices.map((n: any) => ({ type: n.type ?? n.editorialNoticeType ?? "notice", date: n.date ?? null })),
+        notices: notices.map((n: any) => ({
+          type: n.type ?? n.editorialNoticeType ?? "notice",
+          date: n.date ?? null,
+        })),
       });
     }
   }
@@ -102,9 +110,14 @@ export async function findRelatedPapers(opts: {
 }): Promise<any> {
   let doi = String(opts.doi || "").trim();
   if (!doi && opts.itemKey) {
-    const id = Zotero.Items.getIDFromLibraryAndKey(opts.libraryID, opts.itemKey);
+    const id = Zotero.Items.getIDFromLibraryAndKey(
+      opts.libraryID,
+      opts.itemKey,
+    );
     if (!id) throw new Error(`Item not found: ${opts.itemKey}`);
-    doi = String((await Zotero.Items.getAsync(id)).getField("DOI") || "").trim();
+    doi = String(
+      (await Zotero.Items.getAsync(id)).getField("DOI") || "",
+    ).trim();
   }
   if (!doi) throw new Error("Provide doi, or an itemKey whose item has a DOI");
 
@@ -112,7 +125,9 @@ export async function findRelatedPapers(opts: {
   try {
     work = await openAlexGet(`/works/doi:${encodeURIComponent(doi)}`);
   } catch (e: any) {
-    throw new Error(`OpenAlex lookup failed for ${doi} (${e?.message ?? e}) — try again later`);
+    throw new Error(
+      `OpenAlex lookup failed for ${doi} (${e?.message ?? e}) — try again later`,
+    );
   }
 
   const limit = Math.min(opts.limit ?? 20, 50);
@@ -123,12 +138,16 @@ export async function findRelatedPapers(opts: {
       .slice(0, limit)
       .map((u: string) => u.split("/").pop());
     if (refIds.length) {
-      const page = await openAlexGet(`/works?filter=openalex_id:${refIds.join("|")}&per-page=${limit}`);
+      const page = await openAlexGet(
+        `/works?filter=openalex_id:${refIds.join("|")}&per-page=${limit}`,
+      );
       related = page.results ?? [];
     }
   } else {
     const workId = String(work.id).split("/").pop();
-    const page = await openAlexGet(`/works?filter=cites:${workId}&sort=cited_by_count:desc&per-page=${limit}`);
+    const page = await openAlexGet(
+      `/works?filter=cites:${workId}&sort=cited_by_count:desc&per-page=${limit}`,
+    );
     related = page.results ?? [];
   }
 
@@ -137,7 +156,9 @@ export async function findRelatedPapers(opts: {
   const ids = await Zotero.Items.getAllIDs(opts.libraryID);
   for (const it of await Zotero.Items.getAsync(ids)) {
     if (!it.isRegularItem()) continue;
-    const d = String(it.getField("DOI") || "").trim().toLowerCase();
+    const d = String(it.getField("DOI") || "")
+      .trim()
+      .toLowerCase();
     if (d) libraryDois.add(d);
   }
 

@@ -30,7 +30,11 @@ export function extractArxivId(s: string): string | null {
 
 export function isPreprintCandidate(f: ItemFacts): boolean {
   if (f.itemType === "preprint") return true;
-  return !!(extractArxivId(f.DOI) || extractArxivId(f.url) || extractArxivId(f.extra));
+  return !!(
+    extractArxivId(f.DOI) ||
+    extractArxivId(f.url) ||
+    extractArxivId(f.extra)
+  );
 }
 
 // ------------------------------------------- OpenAlex published-version lookup
@@ -55,14 +59,18 @@ export interface PublishedVersion {
  * Criteria: publishedVersion + non-repository source + non-arXiv DOI +
  * title similarity >= MATCH_THRESHOLD (title.search is fuzzy — guard mismatches).
  */
-export function pickPublishedVersion(results: any[], title: string): PublishedVersion | null {
+export function pickPublishedVersion(
+  results: any[],
+  title: string,
+): PublishedVersion | null {
   for (const w of results || []) {
     const loc = w?.primary_location;
     if (loc?.version !== "publishedVersion") continue;
     if (!loc?.source || loc.source.type === "repository") continue;
     const doi = String(w?.doi || "").replace(/^https?:\/\/doi\.org\//i, "");
     if (!doi || /10\.48550\/arxiv/i.test(doi)) continue;
-    if (titleSimilarity(title, String(w?.title || "")) < MATCH_THRESHOLD) continue;
+    if (titleSimilarity(title, String(w?.title || "")) < MATCH_THRESHOLD)
+      continue;
     return {
       doi,
       venue: String(loc.source.display_name || ""),
@@ -87,7 +95,10 @@ export type DoiAliveness = "alive" | "dead" | "unknown";
  * Anything else (5xx, network noise, unexpected bodies) is "unknown" — callers must
  * not conclude or propose replacements on unknown.
  */
-export function classifyHandleResponse(status: number, body: any): DoiAliveness {
+export function classifyHandleResponse(
+  status: number,
+  body: any,
+): DoiAliveness {
   if (status === 200 && body?.responseCode === 1) return "alive";
   if (status === 404 && body?.responseCode === 100) return "dead";
   return "unknown";
@@ -106,7 +117,10 @@ export async function findPublishedVersion(
 ): Promise<PublishedVersion | null> {
   // Commas/colons are filter-syntax metacharacters in OpenAlex filter values;
   // title.search is fuzzy, so replacing them with spaces is lossless enough.
-  const safeTitle = String(title || "").replace(/[,:]/g, " ").replace(/\s+/g, " ").trim();
+  const safeTitle = String(title || "")
+    .replace(/[,:]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
   if (!safeTitle) return null;
   void arxivId; // kept in the signature for callers' logging/traceability
   const params = new URLSearchParams({
@@ -114,8 +128,11 @@ export async function findPublishedVersion(
     "per-page": "5",
     select: "id,doi,title,type,publication_year,primary_location",
   });
-  const resp = await fetch(`https://api.openalex.org/works?${params.toString()}`);
-  if (!resp.ok) throw new Error(`OpenAlex title search failed: HTTP ${resp.status}`);
+  const resp = await fetch(
+    `https://api.openalex.org/works?${params.toString()}`,
+  );
+  if (!resp.ok)
+    throw new Error(`OpenAlex title search failed: HTTP ${resp.status}`);
   const page: any = await resp.json();
   return pickPublishedVersion(page?.results ?? [], title);
 }

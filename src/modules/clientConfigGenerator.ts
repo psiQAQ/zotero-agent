@@ -25,31 +25,43 @@ export class ClientConfigGenerator {
     {
       name: "codex-desktop",
       displayName: "Codex App",
-      description: "OpenAI Codex desktop app (GUI: Settings → MCP Servers → Add server)",
-      configTemplate: (port: number, serverName = "zotero-mcp", psk?: string) => ({
+      description:
+        "OpenAI Codex desktop app (GUI: Settings → MCP Servers → Add server)",
+      configTemplate: (
+        port: number,
+        serverName = "zotero-mcp",
+        psk?: string,
+      ) => ({
         "MCP server name": serverName,
-        "Transport": "Streamable HTTP",
-        "URL": `http://127.0.0.1:${port}/mcp`,
+        Transport: "Streamable HTTP",
+        URL: `http://127.0.0.1:${port}/mcp`,
         "Header · Authorization": `Bearer ${psk || PSK_PLACEHOLDER}`,
-        "Header · Content-Type": "application/json"
+        "Header · Content-Type": "application/json",
       }),
-      getInstructions: () => getString("codex-desktop-instructions").split("\n").filter(s => s.trim())
+      getInstructions: () =>
+        getString("codex-desktop-instructions")
+          .split("\n")
+          .filter((s) => s.trim()),
     },
     {
       name: "codex",
       displayName: "Codex CLI",
       description: "OpenAI Codex command line interface",
-      configTemplate: (port: number, serverName = "zotero-mcp", psk?: string) => ({
+      configTemplate: (
+        port: number,
+        serverName = "zotero-mcp",
+        psk?: string,
+      ) => ({
         mcp_servers: {
           [serverName]: {
             enabled: true,
             url: `http://127.0.0.1:${port}/mcp`,
             http_headers: {
               Authorization: `Bearer ${psk || PSK_PLACEHOLDER}`,
-              "Content-Type": "application/json"
-            }
-          }
-        }
+              "Content-Type": "application/json",
+            },
+          },
+        },
       }),
       renderConfig: (port: number, serverName = "zotero-mcp", psk?: string) => {
         // TOML bare key allows A-Za-z0-9_- , only quote when needed
@@ -62,19 +74,26 @@ url = "http://127.0.0.1:${port}/mcp"
 http_headers = { Authorization = "Bearer ${psk || PSK_PLACEHOLDER}", "Content-Type" = "application/json" }`;
       },
       configLanguage: "toml",
-      getInstructions: () => getString("codex-cli-instructions").split("\n").filter(s => s.trim())
+      getInstructions: () =>
+        getString("codex-cli-instructions")
+          .split("\n")
+          .filter((s) => s.trim()),
     },
     {
       name: "claude-code",
       displayName: "Claude Code",
       description: "Anthropic's Claude Code CLI tool",
-      configTemplate: (port: number, serverName = "zotero-mcp", psk?: string) => ({
+      configTemplate: (
+        port: number,
+        serverName = "zotero-mcp",
+        psk?: string,
+      ) => ({
         type: "http",
         url: `http://127.0.0.1:${port}/mcp`,
         headers: {
           Authorization: `Bearer ${psk || PSK_PLACEHOLDER}`,
-          "Content-Type": "application/json"
-        }
+          "Content-Type": "application/json",
+        },
       }),
       renderConfig: (port: number, serverName = "zotero-mcp", psk?: string) => {
         return `claude mcp add --transport http ${serverName} http://127.0.0.1:${port}/mcp --scope user --header "Authorization: Bearer ${psk || PSK_PLACEHOLDER}" --header "Content-Type: application/json"`;
@@ -105,46 +124,74 @@ http_headers = { Authorization = "Bearer ${psk || PSK_PLACEHOLDER}", "Content-Ty
         "   ✓ MCP 插件服务已启用",
         "   ✓ 添加后无需重启 Claude Code",
         "",
-        "══════════════════════════════════════════════════════════"
-      ]
+        "══════════════════════════════════════════════════════════",
+      ],
     },
     {
       name: "claude-desktop",
       displayName: "Claude Desktop",
       description: "Anthropic's Claude Desktop application",
-      configTemplate: (port: number, serverName = "zotero-mcp", psk?: string) => ({
+      configTemplate: (
+        port: number,
+        serverName = "zotero-mcp",
+        psk?: string,
+      ) => ({
         mcpServers: {
           [serverName]: {
             command: "npx",
-            args: ["mcp-remote", `http://127.0.0.1:${port}/mcp`, "--header", `Authorization: Bearer ${psk || PSK_PLACEHOLDER}`],
-            env: {}
-          }
-        }
+            args: [
+              "mcp-remote",
+              `http://127.0.0.1:${port}/mcp`,
+              "--header",
+              `Authorization: Bearer ${psk || PSK_PLACEHOLDER}`,
+            ],
+            env: {},
+          },
+        },
       }),
-      getInstructions: () => getString("claude-desktop-instructions").split("\n").filter(s => s.trim())
+      getInstructions: () =>
+        getString("claude-desktop-instructions")
+          .split("\n")
+          .filter((s) => s.trim()),
     },
     {
       name: "cline-vscode",
       displayName: "Cline (VS Code)",
       description: "Cline extension for Visual Studio Code",
-      configTemplate: (port: number, serverName = "zotero-mcp", psk?: string) => ({
+      configTemplate: (
+        port: number,
+        serverName = "zotero-mcp",
+        psk?: string,
+      ) => ({
         mcpServers: {
           [serverName]: {
             command: "npx",
-            args: ["mcp-remote", `http://127.0.0.1:${port}/mcp`, "--header", `Authorization: Bearer ${psk || PSK_PLACEHOLDER}`],
+            args: [
+              "mcp-remote",
+              `http://127.0.0.1:${port}/mcp`,
+              "--header",
+              `Authorization: Bearer ${psk || PSK_PLACEHOLDER}`,
+            ],
             env: {},
             alwaysAllow: ["*"],
-            disabled: false
-          }
-        }
+            disabled: false,
+          },
+        },
       }),
-      getInstructions: () => getString("cline-vscode-instructions").split("\n").filter(s => s.trim())
+      getInstructions: () =>
+        getString("cline-vscode-instructions")
+          .split("\n")
+          .filter((s) => s.trim()),
     },
     {
       name: "continue-dev",
       displayName: "Continue.dev",
       description: "Continue coding assistant",
-      configTemplate: (port: number, serverName = "zotero-mcp", psk?: string) => ({
+      configTemplate: (
+        port: number,
+        serverName = "zotero-mcp",
+        psk?: string,
+      ) => ({
         experimental: {
           modelContextProtocolServers: [
             {
@@ -152,124 +199,198 @@ http_headers = { Authorization = "Bearer ${psk || PSK_PLACEHOLDER}", "Content-Ty
               transport: {
                 type: "stdio",
                 command: "npx",
-                args: ["mcp-remote", `http://127.0.0.1:${port}/mcp`, "--header", `Authorization: Bearer ${psk || PSK_PLACEHOLDER}`]
-              }
-            }
-          ]
-        }
+                args: [
+                  "mcp-remote",
+                  `http://127.0.0.1:${port}/mcp`,
+                  "--header",
+                  `Authorization: Bearer ${psk || PSK_PLACEHOLDER}`,
+                ],
+              },
+            },
+          ],
+        },
       }),
-      getInstructions: () => getString("continue-dev-instructions").split("\n").filter(s => s.trim())
+      getInstructions: () =>
+        getString("continue-dev-instructions")
+          .split("\n")
+          .filter((s) => s.trim()),
     },
     {
       name: "cursor",
       displayName: "Cursor",
       description: "AI-powered code editor",
-      configTemplate: (port: number, serverName = "zotero-mcp", psk?: string) => ({
+      configTemplate: (
+        port: number,
+        serverName = "zotero-mcp",
+        psk?: string,
+      ) => ({
         mcpServers: {
           [serverName]: {
             command: "npx",
-            args: ["mcp-remote", `http://127.0.0.1:${port}/mcp`, "--header", `Authorization: Bearer ${psk || PSK_PLACEHOLDER}`],
-            env: {}
-          }
-        }
+            args: [
+              "mcp-remote",
+              `http://127.0.0.1:${port}/mcp`,
+              "--header",
+              `Authorization: Bearer ${psk || PSK_PLACEHOLDER}`,
+            ],
+            env: {},
+          },
+        },
       }),
-      getInstructions: () => getString("cursor-instructions").split("\n").filter(s => s.trim())
+      getInstructions: () =>
+        getString("cursor-instructions")
+          .split("\n")
+          .filter((s) => s.trim()),
     },
     {
       name: "cherry-studio",
       displayName: "Cherry Studio",
       description: "AI assistant desktop application",
-      configTemplate: (port: number, serverName = "zotero-mcp", psk?: string) => ({
+      configTemplate: (
+        port: number,
+        serverName = "zotero-mcp",
+        psk?: string,
+      ) => ({
         mcpServers: {
           [serverName]: {
             type: "streamableHttp",
             url: `http://127.0.0.1:${port}/mcp`,
             headers: {
               Authorization: `Bearer ${psk || PSK_PLACEHOLDER}`,
-              "Content-Type": "application/json"
-            }
-          }
-        }
+              "Content-Type": "application/json",
+            },
+          },
+        },
       }),
-      getInstructions: () => getString("cherry-studio-instructions").split("\n").filter(s => s.trim())
+      getInstructions: () =>
+        getString("cherry-studio-instructions")
+          .split("\n")
+          .filter((s) => s.trim()),
     },
     {
       name: "gemini-cli",
       displayName: "Gemini CLI",
       description: "Google Gemini command line interface",
-      configTemplate: (port: number, serverName = "zotero-mcp", psk?: string) => ({
+      configTemplate: (
+        port: number,
+        serverName = "zotero-mcp",
+        psk?: string,
+      ) => ({
         mcpServers: {
           [serverName]: {
             httpUrl: `http://127.0.0.1:${port}/mcp`,
             headers: {
               Authorization: `Bearer ${psk || PSK_PLACEHOLDER}`,
-              "Content-Type": "application/json"
+              "Content-Type": "application/json",
             },
             timeout: 60000,
-            trust: true
-          }
-        }
+            trust: true,
+          },
+        },
       }),
-      getInstructions: () => getString("gemini-cli-instructions").split("\n").filter(s => s.trim())
+      getInstructions: () =>
+        getString("gemini-cli-instructions")
+          .split("\n")
+          .filter((s) => s.trim()),
     },
     {
       name: "chatbox",
       displayName: "Chatbox",
       description: "Desktop AI chat application",
-      configTemplate: (port: number, serverName = "zotero-mcp", psk?: string) => ({
+      configTemplate: (
+        port: number,
+        serverName = "zotero-mcp",
+        psk?: string,
+      ) => ({
         mcpServers: {
           [serverName]: {
             url: `http://127.0.0.1:${port}/mcp`,
             headers: {
-              Authorization: `Bearer ${psk || PSK_PLACEHOLDER}`
-            }
-          }
-        }
+              Authorization: `Bearer ${psk || PSK_PLACEHOLDER}`,
+            },
+          },
+        },
       }),
-      getInstructions: () => getString("chatbox-instructions").split("\n").filter(s => s.trim())
+      getInstructions: () =>
+        getString("chatbox-instructions")
+          .split("\n")
+          .filter((s) => s.trim()),
     },
     {
       name: "workbuddy",
       displayName: "WorkBuddy",
       description: "Desktop AI assistant",
-      configTemplate: (port: number, serverName = "zotero-mcp", psk?: string) => ({
+      configTemplate: (
+        port: number,
+        serverName = "zotero-mcp",
+        psk?: string,
+      ) => ({
         mcpServers: {
           [serverName]: {
             command: "npx",
-            args: ["mcp-remote", `http://127.0.0.1:${port}/mcp`, "--header", `Authorization: Bearer ${psk || PSK_PLACEHOLDER}`],
-            env: {}
-          }
-        }
+            args: [
+              "mcp-remote",
+              `http://127.0.0.1:${port}/mcp`,
+              "--header",
+              `Authorization: Bearer ${psk || PSK_PLACEHOLDER}`,
+            ],
+            env: {},
+          },
+        },
       }),
-      getInstructions: () => getString("workbuddy-instructions").split("\n").filter(s => s.trim())
+      getInstructions: () =>
+        getString("workbuddy-instructions")
+          .split("\n")
+          .filter((s) => s.trim()),
     },
     {
       name: "trae-ai",
       displayName: "Trae AI",
       description: "AI-powered development assistant",
-      configTemplate: (port: number, serverName = "zotero-mcp", psk?: string) => ({
+      configTemplate: (
+        port: number,
+        serverName = "zotero-mcp",
+        psk?: string,
+      ) => ({
         mcpServers: {
           [serverName]: {
             command: "npx",
-            args: ["mcp-remote", `http://127.0.0.1:${port}/mcp`, "--header", `Authorization: Bearer ${psk || PSK_PLACEHOLDER}`],
-            env: {}
-          }
-        }
+            args: [
+              "mcp-remote",
+              `http://127.0.0.1:${port}/mcp`,
+              "--header",
+              `Authorization: Bearer ${psk || PSK_PLACEHOLDER}`,
+            ],
+            env: {},
+          },
+        },
       }),
-      getInstructions: () => getString("trae-ai-instructions").split("\n").filter(s => s.trim())
+      getInstructions: () =>
+        getString("trae-ai-instructions")
+          .split("\n")
+          .filter((s) => s.trim()),
     },
     {
       name: "qwen-code",
       displayName: "Qwen Code",
       description: "Qwen Code CLI - AI-powered coding assistant",
-      configTemplate: (port: number, serverName = "zotero-mcp", psk?: string) => ({
+      configTemplate: (
+        port: number,
+        serverName = "zotero-mcp",
+        psk?: string,
+      ) => ({
         mcpServers: {
           [serverName]: {
             command: "npx",
-            args: ["mcp-remote", `http://127.0.0.1:${port}/mcp`, "--header", `Authorization: Bearer ${psk || PSK_PLACEHOLDER}`],
-            env: {}
-          }
-        }
+            args: [
+              "mcp-remote",
+              `http://127.0.0.1:${port}/mcp`,
+              "--header",
+              `Authorization: Bearer ${psk || PSK_PLACEHOLDER}`,
+            ],
+            env: {},
+          },
+        },
       }),
       getInstructions: (port: number = 23120) => [
         "1. Use Qwen Code's MCP add command (PSK from the plugin preferences panel):",
@@ -279,47 +400,60 @@ http_headers = { Authorization = "Bearer ${psk || PSK_PLACEHOLDER}", "Content-Ty
         "   qwen mcp list",
         "",
         "3. Start using the tools with @ syntax:",
-        "   Example: /analyze @zotero:search_library term:\"machine learning\"",
+        '   Example: /analyze @zotero:search_library term:"machine learning"',
         "",
         "4. Use /mcp command to verify MCP server is active",
         "",
         "Note: Ensure Zotero is running and the MCP plugin server is enabled",
-        "Configuration file location: ~/.qwen/settings.json or .qwen/settings.json"
-      ]
+        "Configuration file location: ~/.qwen/settings.json or .qwen/settings.json",
+      ],
     },
     {
       name: "custom-http",
       displayName: "自定义 HTTP 客户端",
       description: "通用 HTTP MCP 客户端配置",
-      configTemplate: (port: number, serverName = "zotero-mcp", psk?: string) => ({
+      configTemplate: (
+        port: number,
+        serverName = "zotero-mcp",
+        psk?: string,
+      ) => ({
         name: serverName,
-        description: "Zotero Agent Server - Research management and citation tools",
+        description:
+          "Zotero Agent Server - Research management and citation tools",
         transport: {
           type: "http",
           endpoint: `http://127.0.0.1:${port}/mcp`,
           method: "POST",
           headers: {
             Authorization: `Bearer ${psk || PSK_PLACEHOLDER}`,
-            "Content-Type": "application/json"
-          }
+            "Content-Type": "application/json",
+          },
         },
         capabilities: {
           tools: true,
           resources: false,
-          prompts: false
+          prompts: false,
         },
-        connectionTest: `curl -X POST http://127.0.0.1:${port}/mcp -H "Authorization: Bearer ${psk || PSK_PLACEHOLDER}" -H "Content-Type: application/json" -d '{"jsonrpc":"2.0","id":1,"method":"ping","params":{}}'`
+        connectionTest: `curl -X POST http://127.0.0.1:${port}/mcp -H "Authorization: Bearer ${psk || PSK_PLACEHOLDER}" -H "Content-Type: application/json" -d '{"jsonrpc":"2.0","id":1,"method":"ping","params":{}}'`,
       }),
-      getInstructions: () => getString("custom-http-instructions").split("\n").filter(s => s.trim())
-    }
+      getInstructions: () =>
+        getString("custom-http-instructions")
+          .split("\n")
+          .filter((s) => s.trim()),
+    },
   ];
 
   static getAvailableClients(): ClientConfig[] {
     return this.CLIENT_CONFIGS;
   }
 
-  static generateConfig(clientName: string, port: number, serverName?: string, psk?: string): string {
-    const client = this.CLIENT_CONFIGS.find(c => c.name === clientName);
+  static generateConfig(
+    clientName: string,
+    port: number,
+    serverName?: string,
+    psk?: string,
+  ): string {
+    const client = this.CLIENT_CONFIGS.find((c) => c.name === clientName);
     if (!client) {
       throw new Error(`Unsupported client: ${clientName}`);
     }
@@ -333,12 +467,17 @@ http_headers = { Authorization = "Bearer ${psk || PSK_PLACEHOLDER}", "Content-Ty
   }
 
   static getInstructions(clientName: string, port?: number): string[] {
-    const client = this.CLIENT_CONFIGS.find(c => c.name === clientName);
+    const client = this.CLIENT_CONFIGS.find((c) => c.name === clientName);
     return client?.getInstructions?.(port) || [];
   }
 
-  static generateFullGuide(clientName: string, port: number, serverName?: string, psk?: string): string {
-    const client = this.CLIENT_CONFIGS.find(c => c.name === clientName);
+  static generateFullGuide(
+    clientName: string,
+    port: number,
+    serverName?: string,
+    psk?: string,
+  ): string {
+    const client = this.CLIENT_CONFIGS.find((c) => c.name === clientName);
     if (!client) {
       throw new Error(`Unsupported client: ${clientName}`);
     }
@@ -361,7 +500,7 @@ ${config}
 \`\`\`
 
 ${getString("config-guide-steps-header")}
-${instructions.map(instruction => instruction).join('\n')}
+${instructions.map((instruction) => instruction).join("\n")}
 
 ${getString("config-guide-tools-header")}
 ${getString("config-guide-tools-list")}
@@ -380,7 +519,12 @@ ${getString("config-guide-generated-time", { args: { time: new Date().toLocaleSt
   static async copyToClipboard(text: string): Promise<boolean> {
     try {
       // Try Zotero's built-in clipboard API first
-      if (typeof Zotero !== 'undefined' && Zotero.Utilities && Zotero.Utilities.Internal && Zotero.Utilities.Internal.copyTextToClipboard) {
+      if (
+        typeof Zotero !== "undefined" &&
+        Zotero.Utilities &&
+        Zotero.Utilities.Internal &&
+        Zotero.Utilities.Internal.copyTextToClipboard
+      ) {
         Zotero.Utilities.Internal.copyTextToClipboard(text);
         return true;
       }
@@ -393,18 +537,18 @@ ${getString("config-guide-generated-time", { args: { time: new Date().toLocaleSt
       }
 
       // Try with global document
-      if (typeof ztoolkit !== 'undefined' && ztoolkit.getGlobal) {
-        const globalWindow = ztoolkit.getGlobal('window');
+      if (typeof ztoolkit !== "undefined" && ztoolkit.getGlobal) {
+        const globalWindow = ztoolkit.getGlobal("window");
         if (globalWindow && globalWindow.document) {
-          const textArea = globalWindow.document.createElement('textarea');
+          const textArea = globalWindow.document.createElement("textarea");
           textArea.value = text;
-          textArea.style.position = 'fixed';
-          textArea.style.left = '-999999px';
-          textArea.style.top = '-999999px';
+          textArea.style.position = "fixed";
+          textArea.style.left = "-999999px";
+          textArea.style.top = "-999999px";
           globalWindow.document.body.appendChild(textArea);
           textArea.focus();
           textArea.select();
-          const result = globalWindow.document.execCommand('copy');
+          const result = globalWindow.document.execCommand("copy");
           globalWindow.document.body.removeChild(textArea);
           return result;
         }
@@ -412,7 +556,10 @@ ${getString("config-guide-generated-time", { args: { time: new Date().toLocaleSt
 
       return false;
     } catch (error) {
-      ztoolkit.log(`[ClientConfigGenerator] Failed to copy to clipboard: ${error}`, "error");
+      ztoolkit.log(
+        `[ClientConfigGenerator] Failed to copy to clipboard: ${error}`,
+        "error",
+      );
       return false;
     }
   }

@@ -6,7 +6,10 @@
 
 import { resolveScopeItems } from "./importService";
 
-export async function findDuplicates(libraryID: number, limit = 50): Promise<any> {
+export async function findDuplicates(
+  libraryID: number,
+  limit = 50,
+): Promise<any> {
   const dup = new (Zotero as any).Duplicates(libraryID);
   const search = await dup.getSearchObject();
   const ids: number[] = await search.search();
@@ -41,7 +44,8 @@ export async function findDuplicates(libraryID: number, limit = 50): Promise<any
     totalGroups: groups.length,
     returned: out.length,
     groups: out,
-    nextStep: "Merge one group with merge_duplicates {masterKey, otherKeys} — dry-run first, then confirm: true.",
+    nextStep:
+      "Merge one group with merge_duplicates {masterKey, otherKeys} — dry-run first, then confirm: true.",
   };
 }
 
@@ -51,23 +55,31 @@ export async function mergeDuplicates(opts: {
   otherKeys: string[];
   confirm?: boolean;
 }): Promise<any> {
-  const masterId = Zotero.Items.getIDFromLibraryAndKey(opts.libraryID, opts.masterKey);
+  const masterId = Zotero.Items.getIDFromLibraryAndKey(
+    opts.libraryID,
+    opts.masterKey,
+  );
   if (!masterId) throw new Error(`Master item not found: ${opts.masterKey}`);
   const master: any = await Zotero.Items.getAsync(masterId);
   const others: any[] = [];
   for (const key of opts.otherKeys) {
     const id = Zotero.Items.getIDFromLibraryAndKey(opts.libraryID, key);
-    if (!id) throw new Error(`Item not found: ${key} — aborting before any merge`);
+    if (!id)
+      throw new Error(`Item not found: ${key} — aborting before any merge`);
     others.push(await Zotero.Items.getAsync(id));
   }
   if (!others.length) throw new Error("otherKeys is empty");
 
   const plan = {
     master: { itemKey: master.key, title: master.getField("title") },
-    merging: others.map((o: any) => ({ itemKey: o.key, title: o.getField("title") })),
+    merging: others.map((o: any) => ({
+      itemKey: o.key,
+      title: o.getField("title"),
+    })),
     note: "Merged items keep master's metadata; losers move to trash (recoverable).",
   };
-  if (!opts.confirm) return { dryRun: true, ...plan, executeWith: "same call + confirm: true" };
+  if (!opts.confirm)
+    return { dryRun: true, ...plan, executeWith: "same call + confirm: true" };
 
   await (Zotero as any).Items.merge(master, others);
 
@@ -101,7 +113,11 @@ export async function batchUpdateTags(opts: {
 
   // rename is library-global and needs no scope; add/remove need one to avoid
   // accidental whole-library writes.
-  if ((add.length || remove.length) && !opts.scope?.collectionKey && !opts.scope?.tag) {
+  if (
+    (add.length || remove.length) &&
+    !opts.scope?.collectionKey &&
+    !opts.scope?.tag
+  ) {
     throw new Error(
       "add/remove require a scope (collectionKey or tag) — whole-library tagging must be explicit via scope.tag",
     );
@@ -128,7 +144,8 @@ export async function batchUpdateTags(opts: {
     remove,
     rename: rename ?? null,
   };
-  if (!opts.confirm) return { dryRun: true, ...plan, executeWith: "same call + confirm: true" };
+  if (!opts.confirm)
+    return { dryRun: true, ...plan, executeWith: "same call + confirm: true" };
 
   const counters: Record<string, number> = {};
   for (const item of items) {

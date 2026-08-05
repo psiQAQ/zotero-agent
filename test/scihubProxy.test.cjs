@@ -1,6 +1,9 @@
-const test = require('node:test');
-const assert = require('node:assert');
-const { buildProxyPacDataUrl, isLocalhostHost } = require('../.tmp-test/scihubProxy.js');
+const test = require("node:test");
+const assert = require("node:assert");
+const {
+  buildProxyPacDataUrl,
+  isLocalhostHost,
+} = require("../.tmp-test/scihubProxy.js");
 
 test("buildProxyPacDataUrl embeds host:port and greys-only routing", () => {
   const u = buildProxyPacDataUrl("127.0.0.1", 7890);

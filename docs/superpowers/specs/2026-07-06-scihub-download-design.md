@@ -13,13 +13,13 @@
 
 ## 2. 决策摘要（brainstorming 已拍板）
 
-| 决策 | 选定 | 理由 |
-|---|---|---|
-| 下载机制 | **复用 Zotero 原生下载**（native resolver + `addAvailableFiles`/`addAvailablePDF`） | 零抓取代码；抓取/多镜像降级/落盘全交 Zotero 内核；和已有 `manage_pdf_resolvers`/`find_missing_pdfs` 无缝，一套后端三入口 |
-| 触发时机 | **仅手动/工具触发**（`automatic:false`） | 决不后台静默访问 Sci-Hub；只在点右键/调工具时访问 |
-| MCP 入口 | **复用现有工具 + 灰色源提醒** | 不新增下载工具；`manage_pdf_resolvers` 管开关/源，`find_missing_pdfs` 下载并提醒灰色源 |
-| 右键入口 | **复用 Zotero 自带 Find Available PDF** | 注册 Sci-Hub 源后，Zotero 自带右键 Find Available PDF 自动含灰色源，零代码；不自建菜单（用户拍板选最省方案） |
-| arXiv 处理 | **无需特殊处理**（Zotero 内置覆盖，天然优先） | 见 §5，已真机验证 |
+| 决策       | 选定                                                                                | 理由                                                                                                                     |
+| ---------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| 下载机制   | **复用 Zotero 原生下载**（native resolver + `addAvailableFiles`/`addAvailablePDF`） | 零抓取代码；抓取/多镜像降级/落盘全交 Zotero 内核；和已有 `manage_pdf_resolvers`/`find_missing_pdfs` 无缝，一套后端三入口 |
+| 触发时机   | **仅手动/工具触发**（`automatic:false`）                                            | 决不后台静默访问 Sci-Hub；只在点右键/调工具时访问                                                                        |
+| MCP 入口   | **复用现有工具 + 灰色源提醒**                                                       | 不新增下载工具；`manage_pdf_resolvers` 管开关/源，`find_missing_pdfs` 下载并提醒灰色源                                   |
+| 右键入口   | **复用 Zotero 自带 Find Available PDF**                                             | 注册 Sci-Hub 源后，Zotero 自带右键 Find Available PDF 自动含灰色源，零代码；不自建菜单（用户拍板选最省方案）             |
+| arXiv 处理 | **无需特殊处理**（Zotero 内置覆盖，天然优先）                                       | 见 §5，已真机验证                                                                                                        |
 
 ## 3. 架构（单后端 + 三入口）
 
@@ -89,17 +89,17 @@
 
 ## 6. `scihub.enabled` 开关语义
 
-| 状态 | findPDFs.resolvers | Zotero 自带右键 Find Available PDF | MCP find_missing_pdfs fetch |
-|---|---|---|---|
-| **ON** | 我们的 Sci-Hub 源(automatic:false)写入 | 可用，Zotero 先免费源后 Sci-Hub 兜底 | 走全部源含 Sci-Hub，返回带灰色源提醒 |
-| **OFF**（默认） | 移除我们的 Sci-Hub（保留 external + OA） | 仍可用，但只走免费源（arXiv/OA） | 只走免费源，无灰色源提醒 |
+| 状态            | findPDFs.resolvers                       | Zotero 自带右键 Find Available PDF   | MCP find_missing_pdfs fetch          |
+| --------------- | ---------------------------------------- | ------------------------------------ | ------------------------------------ |
+| **ON**          | 我们的 Sci-Hub 源(automatic:false)写入   | 可用，Zotero 先免费源后 Sci-Hub 兜底 | 走全部源含 Sci-Hub，返回带灰色源提醒 |
+| **OFF**（默认） | 移除我们的 Sci-Hub（保留 external + OA） | 仍可用，但只走免费源（arXiv/OA）     | 只走免费源，无灰色源提醒             |
 
 配置（`scihub.sources`）在 OFF 时保留不丢。
 
 ## 7. 卸载 Sci-PDF + 清理（实现第一步）
 
 - Zotero 端装了 `Sci-PDF v8.0.4`（`scipdf@ytshen.com`）——就是 `findPDFs.resolvers` 里 7 条 `automatic:true` Sci-Hub 的来源（scipdf 卸载不清理 resolver，是干扰源）。
-- **步骤**：① 经 `AddonManager` 卸载 `scipdf@ytshen.com`；② 清理 `findPDFs.resolvers` 里 scipdf 残留的无 `mcpManaged` 标记的 sci-hub.* 条目（保留其它 external + OA）；③ 我们用 `automatic:false` 版接管。
+- **步骤**：① 经 `AddonManager` 卸载 `scipdf@ytshen.com`；② 清理 `findPDFs.resolvers` 里 scipdf 残留的无 `mcpManaged` 标记的 sci-hub.\* 条目（保留其它 external + OA）；③ 我们用 `automatic:false` 版接管。
 - 保留不动：Green Frog（影响因子）、Jasminum（知网）、Translate、插件市场、Google Scholar Citation——非 Sci-Hub 干扰，是用户在用的工具。
 
 ## 8. 数据流

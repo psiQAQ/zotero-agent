@@ -21,23 +21,40 @@
 - [ ] **Step 1: 卸载前快照 resolver pref（留证据）**
 
 ```js
-return { before: Zotero.Prefs.get("extensions.zotero.findPDFs.resolvers", true) };
+return {
+  before: Zotero.Prefs.get("extensions.zotero.findPDFs.resolvers", true),
+};
 ```
 
 - [ ] **Step 2: 卸载 Sci-PDF + 清理它残留的无 mcpManaged 标记的 sci-hub 条目**
 
 ```js
-const { AddonManager } = ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs");
+const { AddonManager } = ChromeUtils.importESModule(
+  "resource://gre/modules/AddonManager.sys.mjs",
+);
 const addon = await AddonManager.getAddonByID("scipdf@ytshen.com");
 let uninstalled = false;
-if (addon) { await addon.uninstall(); uninstalled = true; }
+if (addon) {
+  await addon.uninstall();
+  uninstalled = true;
+}
 // 清理 findPDFs.resolvers 里 scipdf 残留（无 mcpManaged 标记的 sci-hub.* / annas-archive 条目），保留 OA 与其它 external
 const KEY = "extensions.zotero.findPDFs.resolvers";
 let arr = [];
-try { arr = JSON.parse(Zotero.Prefs.get(KEY, true) || "[]"); } catch (e) {}
-const kept = (Array.isArray(arr) ? arr : []).filter((r) => r?.mcpManaged || !/sci-hub|scihub|annas-archive/i.test(String(r?.url || "")));
+try {
+  arr = JSON.parse(Zotero.Prefs.get(KEY, true) || "[]");
+} catch (e) {}
+const kept = (Array.isArray(arr) ? arr : []).filter(
+  (r) =>
+    r?.mcpManaged ||
+    !/sci-hub|scihub|annas-archive/i.test(String(r?.url || "")),
+);
 Zotero.Prefs.set(KEY, JSON.stringify(kept), true);
-return { uninstalled, removedCount: (Array.isArray(arr) ? arr.length : 0) - kept.length, after: kept };
+return {
+  uninstalled,
+  removedCount: (Array.isArray(arr) ? arr.length : 0) - kept.length,
+  after: kept,
+};
 ```
 
 Expected: `uninstalled: true`，`removedCount: 7`（scipdf 的 7 条），`after` 不再含无标记的 sci-hub 条目。
@@ -55,12 +72,16 @@ Expected: `uninstalled: true`，`removedCount: 7`（scipdf 的 7 条），`after
 - [ ] **Step 1: 更新 selector 常量**
 
 `src/modules/pdfResolvers.ts:17` 现为：
+
 ```ts
 const SCIHUB_SELECTOR = '#pdf, embed[src*=".pdf"], iframe[src*=".pdf"]';
 ```
+
 改为（合并各插件最鲁棒版）：
+
 ```ts
-const SCIHUB_SELECTOR = '#pdf, embed[type="application/pdf"], embed[src*=".pdf"], iframe[src*=".pdf"], object[data*=".pdf"]';
+const SCIHUB_SELECTOR =
+  '#pdf, embed[type="application/pdf"], embed[src*=".pdf"], iframe[src*=".pdf"], object[data*=".pdf"]';
 ```
 
 - [ ] **Step 2: 编译 + 单测（现有 pdfResolvers 测试不断）**
@@ -82,6 +103,7 @@ git commit -m "feat(download): broaden Sci-Hub PDF selector for mirror DOM varia
 ### Task 3: scihubSources.ts + 单测
 
 **Files:**
+
 - Create: `zotero-mcp-plugin/src/modules/scihubSources.ts`
 - Test: `zotero-mcp-plugin/test/scihubSources.test.cjs`（注册进 `scripts/unit-test.mjs`）
 
@@ -90,17 +112,30 @@ git commit -m "feat(download): broaden Sci-Hub PDF selector for mirror DOM varia
 ```js
 test("DEFAULT_SCIHUB_SOURCES has 9 Sci-Hub + 2 Anna's Archive", () => {
   assert.equal(DEFAULT_SCIHUB_SOURCES.length, 11);
-  assert.equal(DEFAULT_SCIHUB_SOURCES.filter((s) => s.url.includes("sci-hub")).length, 9);
-  assert.equal(DEFAULT_SCIHUB_SOURCES.filter((s) => s.url.includes("annas-archive")).length, 2);
+  assert.equal(
+    DEFAULT_SCIHUB_SOURCES.filter((s) => s.url.includes("sci-hub")).length,
+    9,
+  );
+  assert.equal(
+    DEFAULT_SCIHUB_SOURCES.filter((s) => s.url.includes("annas-archive"))
+      .length,
+    2,
+  );
 });
 test("parseSources handles junk and JSON", () => {
-  assert.deepEqual(parseSources('[{"url":"https://x/{doi}"}]'), [{ url: "https://x/{doi}" }]);
+  assert.deepEqual(parseSources('[{"url":"https://x/{doi}"}]'), [
+    { url: "https://x/{doi}" },
+  ]);
   assert.deepEqual(parseSources("not json"), []);
   assert.deepEqual(parseSources(null), []);
 });
 test("syncScihubResolvers enabled = our sources (automatic:false) + external", () => {
   const existing = [{ name: "Foreign", url: "y", mcpManaged: false }];
-  const out = syncScihubResolvers(true, [{ url: "https://sci-hub.se/{doi}" }], JSON.stringify(existing));
+  const out = syncScihubResolvers(
+    true,
+    [{ url: "https://sci-hub.se/{doi}" }],
+    JSON.stringify(existing),
+  );
   assert.equal(out.length, 2); // 1 mine + 1 external
   const mine = out.find((r) => r.mcpManaged);
   assert.equal(mine.automatic, false);
@@ -108,13 +143,29 @@ test("syncScihubResolvers enabled = our sources (automatic:false) + external", (
   assert.ok(out.some((r) => r.name === "Foreign"));
 });
 test("syncScihubResolvers disabled = external only (our sources removed)", () => {
-  const existing = [{ name: "Sci-Hub", url: "https://sci-hub.se/{doi}", automatic: false, mcpManaged: true }, { name: "Foreign", url: "y", mcpManaged: false }];
-  const out = syncScihubResolvers(false, [{ url: "https://sci-hub.se/{doi}" }], JSON.stringify(existing));
+  const existing = [
+    {
+      name: "Sci-Hub",
+      url: "https://sci-hub.se/{doi}",
+      automatic: false,
+      mcpManaged: true,
+    },
+    { name: "Foreign", url: "y", mcpManaged: false },
+  ];
+  const out = syncScihubResolvers(
+    false,
+    [{ url: "https://sci-hub.se/{doi}" }],
+    JSON.stringify(existing),
+  );
   assert.equal(out.length, 1);
   assert.equal(out[0].name, "Foreign");
 });
 test("Anna's Archive source gets href selector/attribute", () => {
-  const out = syncScihubResolvers(true, [{ url: "https://annas-archive.se/scidb/{doi}/" }], "[]");
+  const out = syncScihubResolvers(
+    true,
+    [{ url: "https://annas-archive.se/scidb/{doi}/" }],
+    "[]",
+  );
   const r = out[0];
   assert.equal(r.attribute, "href");
   assert.ok(r.selector.includes("href"));
@@ -134,7 +185,12 @@ Expected: FAIL
  * Source of truth is scihub.sources (user config); resolvers is the enabled-time projection.
  * Pure functions — no Zotero imports.
  */
-import { buildResolver, mergeResolvers, parseResolvers, Resolver } from "./pdfResolvers";
+import {
+  buildResolver,
+  mergeResolvers,
+  parseResolvers,
+  Resolver,
+} from "./pdfResolvers";
 
 const SCIHUB_SELECTOR =
   '#pdf, embed[type="application/pdf"], embed[src*=".pdf"], iframe[src*=".pdf"], object[data*=".pdf"]';
@@ -157,17 +213,28 @@ export const DEFAULT_SCIHUB_SOURCES: ScihubSource[] = [
   { url: "https://sci-hub.box/{doi}" },
   { url: "https://sci-hub.su/{doi}" },
   { url: "https://sci-hub.usualwant.com/{doi}" },
-  { url: "https://annas-archive.se/scidb/{doi}/", selector: ANNAS_SELECTOR, attribute: "href" },
-  { url: "https://annas-archive.gl/scidb/{doi}/", selector: ANNAS_SELECTOR, attribute: "href" },
+  {
+    url: "https://annas-archive.se/scidb/{doi}/",
+    selector: ANNAS_SELECTOR,
+    attribute: "href",
+  },
+  {
+    url: "https://annas-archive.gl/scidb/{doi}/",
+    selector: ANNAS_SELECTOR,
+    attribute: "href",
+  },
 ];
 
 /** Parse the scihub.sources pref defensively. */
 export function parseSources(raw: unknown): ScihubSource[] {
-  if (Array.isArray(raw)) return raw.filter((s) => s && typeof s.url === "string");
+  if (Array.isArray(raw))
+    return raw.filter((s) => s && typeof s.url === "string");
   if (typeof raw !== "string" || !raw.trim()) return [];
   try {
     const p = JSON.parse(raw);
-    return Array.isArray(p) ? p.filter((s) => s && typeof s.url === "string") : [];
+    return Array.isArray(p)
+      ? p.filter((s) => s && typeof s.url === "string")
+      : [];
   } catch {
     return [];
   }
@@ -189,7 +256,11 @@ function sourceToResolver(s: ScihubSource): Resolver {
  * Compute the findPDFs.resolvers value: enabled → our sources + external; disabled → external only.
  * Never touches foreign (non-mcpManaged) resolvers.
  */
-export function syncScihubResolvers(enabled: boolean, sources: ScihubSource[], existingRaw: unknown): any[] {
+export function syncScihubResolvers(
+  enabled: boolean,
+  sources: ScihubSource[],
+  existingRaw: unknown,
+): any[] {
   const existing = parseResolvers(existingRaw);
   const mine = enabled ? sources.map(sourceToResolver) : [];
   return mergeResolvers(existing, mine);
@@ -227,28 +298,61 @@ git commit -m "feat(download): scihubSources — config↔resolver sync, 11 defa
 在 `case 'manage_pdf_resolvers'` 里，`list` 分支返回对象加 `scihubEnabled`；在写门禁之后加 enable/disable。用 `syncScihubResolvers` + `parseSources` + `DEFAULT_SCIHUB_SOURCES`。`list` 分支改为：
 
 ```ts
-          if (act === 'list') {
-            const all = readAll();
-            const scihubEnabled = Zotero.Prefs.get('extensions.zotero.zotero-mcp-plugin.scihub.enabled', true) === true;
-            result = { resolvers: all, mcpManaged: all.filter((r: any) => r?.mcpManaged), presets: Object.keys(RESOLVER_PRESETS), scihubEnabled };
-            break;
-          }
+if (act === "list") {
+  const all = readAll();
+  const scihubEnabled =
+    Zotero.Prefs.get(
+      "extensions.zotero.zotero-mcp-plugin.scihub.enabled",
+      true,
+    ) === true;
+  result = {
+    resolvers: all,
+    mcpManaged: all.filter((r: any) => r?.mcpManaged),
+    presets: Object.keys(RESOLVER_PRESETS),
+    scihubEnabled,
+  };
+  break;
+}
 ```
 
 在写门禁（`if (Zotero.Prefs.get('...write.enabled'...) !== true) throw`）之后、`add` 分支之前插入：
 
 ```ts
-          if (act === 'enable' || act === 'disable') {
-            const enabled = act === 'enable';
-            Zotero.Prefs.set('extensions.zotero.zotero-mcp-plugin.scihub.enabled', enabled, true);
-            const srcRaw = Zotero.Prefs.get('extensions.zotero.zotero-mcp-plugin.scihub.sources', true);
-            let sources = parseSources(srcRaw);
-            if (!sources.length) { sources = DEFAULT_SCIHUB_SOURCES; Zotero.Prefs.set('extensions.zotero.zotero-mcp-plugin.scihub.sources', JSON.stringify(sources), true); }
-            const next = syncScihubResolvers(enabled, sources, Zotero.Prefs.get(PREF_KEY, true));
-            Zotero.Prefs.set(PREF_KEY, JSON.stringify(next), true);
-            result = { scihubEnabled: enabled, sourceCount: sources.length, greySourceWarning: enabled ? "⚠️ Sci-Hub / Anna's Archive 是灰色源，请确认你所在辖区的合规性" : undefined };
-            break;
-          }
+if (act === "enable" || act === "disable") {
+  const enabled = act === "enable";
+  Zotero.Prefs.set(
+    "extensions.zotero.zotero-mcp-plugin.scihub.enabled",
+    enabled,
+    true,
+  );
+  const srcRaw = Zotero.Prefs.get(
+    "extensions.zotero.zotero-mcp-plugin.scihub.sources",
+    true,
+  );
+  let sources = parseSources(srcRaw);
+  if (!sources.length) {
+    sources = DEFAULT_SCIHUB_SOURCES;
+    Zotero.Prefs.set(
+      "extensions.zotero.zotero-mcp-plugin.scihub.sources",
+      JSON.stringify(sources),
+      true,
+    );
+  }
+  const next = syncScihubResolvers(
+    enabled,
+    sources,
+    Zotero.Prefs.get(PREF_KEY, true),
+  );
+  Zotero.Prefs.set(PREF_KEY, JSON.stringify(next), true);
+  result = {
+    scihubEnabled: enabled,
+    sourceCount: sources.length,
+    greySourceWarning: enabled
+      ? "⚠️ Sci-Hub / Anna's Archive 是灰色源，请确认你所在辖区的合规性"
+      : undefined,
+  };
+  break;
+}
 ```
 
 `PREF_KEY` 已在该 case 内定义（`extensions.zotero.findPDFs.resolvers`）。文件顶部 import 补 `syncScihubResolvers, parseSources, DEFAULT_SCIHUB_SOURCES` from `./scihubSources`。
@@ -256,20 +360,63 @@ git commit -m "feat(download): scihubSources — config↔resolver sync, 11 defa
 - [ ] **Step 3: selfTest 场景**（append 到 protocol 套件）
 
 ```ts
-  await t.scenario("manage_pdf_resolvers enable/disable toggles scihub sources", async () => {
+await t.scenario(
+  "manage_pdf_resolvers enable/disable toggles scihub sources",
+  async () => {
     const writeOn = Zotero.Prefs.get(PREF + "write.enabled", true) === true;
     if (!writeOn) t.skip("write disabled");
-    const en = JSON.parse((await mcpPost(rpc("tools/call", { name: "manage_pdf_resolvers", arguments: { action: "enable" } }))).json.result.content[0].text);
-    const listed = JSON.parse((await mcpPost(rpc("tools/call", { name: "manage_pdf_resolvers", arguments: { action: "list" } }))).json.result.content[0].text);
-    const hasScihub = (listed.mcpManaged ?? []).some((r) => /sci-hub/.test(r.url));
-    const dis = JSON.parse((await mcpPost(rpc("tools/call", { name: "manage_pdf_resolvers", arguments: { action: "disable" } }))).json.result.content[0].text);
-    const listed2 = JSON.parse((await mcpPost(rpc("tools/call", { name: "manage_pdf_resolvers", arguments: { action: "list" } }))).json.result.content[0].text);
-    const noScihub = !(listed2.mcpManaged ?? []).some((r) => /sci-hub/.test(r.url));
+    const en = JSON.parse(
+      (
+        await mcpPost(
+          rpc("tools/call", {
+            name: "manage_pdf_resolvers",
+            arguments: { action: "enable" },
+          }),
+        )
+      ).json.result.content[0].text,
+    );
+    const listed = JSON.parse(
+      (
+        await mcpPost(
+          rpc("tools/call", {
+            name: "manage_pdf_resolvers",
+            arguments: { action: "list" },
+          }),
+        )
+      ).json.result.content[0].text,
+    );
+    const hasScihub = (listed.mcpManaged ?? []).some((r) =>
+      /sci-hub/.test(r.url),
+    );
+    const dis = JSON.parse(
+      (
+        await mcpPost(
+          rpc("tools/call", {
+            name: "manage_pdf_resolvers",
+            arguments: { action: "disable" },
+          }),
+        )
+      ).json.result.content[0].text,
+    );
+    const listed2 = JSON.parse(
+      (
+        await mcpPost(
+          rpc("tools/call", {
+            name: "manage_pdf_resolvers",
+            arguments: { action: "list" },
+          }),
+        )
+      ).json.result.content[0].text,
+    );
+    const noScihub = !(listed2.mcpManaged ?? []).some((r) =>
+      /sci-hub/.test(r.url),
+    );
     t.assertEq(en.scihubEnabled, true, "enable reports enabled");
     t.assertTrue(hasScihub, "sci-hub present after enable");
     t.assertTrue(!!en.greySourceWarning, "enable returns grey-source warning");
     t.assertTrue(noScihub, "sci-hub gone after disable (external kept)");
-  });
+  },
+);
 ```
 
 - [ ] **Step 4: 编译 + 单测（不断）+ Commit**
@@ -289,22 +436,36 @@ git commit -m "feat(download): manage_pdf_resolvers enable/disable — toggle Sc
 在 `case 'find_missing_pdfs'` 的 `action === 'fetch'` 分支，构造返回结果后（`findMissingPdfs` 返回的 `result` 之上）加：检测 `scihub.enabled`，为真则加 `greySourceWarning` 并弹 Zotero 提示。找到 fetch 分支返回 result 的位置，改为：
 
 ```ts
-          const fetchResult = await findMissingPdfs({ ...args, libraryID: args?.libraryID ?? Zotero.Libraries.userLibraryID });
-          const scihubOn = Zotero.Prefs.get('extensions.zotero.zotero-mcp-plugin.scihub.enabled', true) === true;
-          if (scihubOn) {
-            (fetchResult as any).greySourceWarning = "⚠️ 已启用 Sci-Hub / Anna's Archive 灰色源，下载可能来自这些源，请确认合规";
-          }
-          try {
-            const win = (typeof ZoteroPane !== 'undefined' && ZoteroPane?.document?.defaultView) || (Zotero.getMainWindow && Zotero.getMainWindow());
-            if (win) {
-              const pw = new (Zotero as any).ProgressWindow({ closeOnClick: true });
-              pw.changeHeadline('Zotero MCP');
-              pw.addDescription(`查找全文完成：下载 ${(fetchResult as any).fetched ?? 0} 篇${scihubOn ? '（含灰色源）' : ''}`);
-              pw.show();
-              pw.startCloseTimer(3000);
-            }
-          } catch (e) { /* 提示窗尽力而为 */ }
-          result = fetchResult;
+const fetchResult = await findMissingPdfs({
+  ...args,
+  libraryID: args?.libraryID ?? Zotero.Libraries.userLibraryID,
+});
+const scihubOn =
+  Zotero.Prefs.get(
+    "extensions.zotero.zotero-mcp-plugin.scihub.enabled",
+    true,
+  ) === true;
+if (scihubOn) {
+  (fetchResult as any).greySourceWarning =
+    "⚠️ 已启用 Sci-Hub / Anna's Archive 灰色源，下载可能来自这些源，请确认合规";
+}
+try {
+  const win =
+    (typeof ZoteroPane !== "undefined" && ZoteroPane?.document?.defaultView) ||
+    (Zotero.getMainWindow && Zotero.getMainWindow());
+  if (win) {
+    const pw = new (Zotero as any).ProgressWindow({ closeOnClick: true });
+    pw.changeHeadline("Zotero MCP");
+    pw.addDescription(
+      `查找全文完成：下载 ${(fetchResult as any).fetched ?? 0} 篇${scihubOn ? "（含灰色源）" : ""}`,
+    );
+    pw.show();
+    pw.startCloseTimer(3000);
+  }
+} catch (e) {
+  /* 提示窗尽力而为 */
+}
+result = fetchResult;
 ```
 
 （若 fetch 分支现有结构不同，调整为在 `findMissingPdfs` 结果赋给 `result` 之前插入 warning + 提示窗；`ProgressWindow`/`getMainWindow` 是 Zotero 全局，工具跑在进程内可用。）
@@ -316,14 +477,33 @@ git commit -m "feat(download): manage_pdf_resolvers enable/disable — toggle Sc
 - [ ] **Step 3: selfTest 场景**
 
 ```ts
-  await t.scenario("find_missing_pdfs warns when scihub enabled", async () => {
-    const writeOn = Zotero.Prefs.get(PREF + "write.enabled", true) === true;
-    if (!writeOn) t.skip("write disabled");
-    await mcpPost(rpc("tools/call", { name: "manage_pdf_resolvers", arguments: { action: "enable" } }));
-    const r = JSON.parse((await mcpPost(rpc("tools/call", { name: "find_missing_pdfs", arguments: { action: "fetch", limit: 1 } }))).json.result.content[0].text);
-    await mcpPost(rpc("tools/call", { name: "manage_pdf_resolvers", arguments: { action: "disable" } })); // cleanup
-    t.assertTrue(!!r.greySourceWarning, "fetch must warn when scihub enabled");
-  });
+await t.scenario("find_missing_pdfs warns when scihub enabled", async () => {
+  const writeOn = Zotero.Prefs.get(PREF + "write.enabled", true) === true;
+  if (!writeOn) t.skip("write disabled");
+  await mcpPost(
+    rpc("tools/call", {
+      name: "manage_pdf_resolvers",
+      arguments: { action: "enable" },
+    }),
+  );
+  const r = JSON.parse(
+    (
+      await mcpPost(
+        rpc("tools/call", {
+          name: "find_missing_pdfs",
+          arguments: { action: "fetch", limit: 1 },
+        }),
+      )
+    ).json.result.content[0].text,
+  );
+  await mcpPost(
+    rpc("tools/call", {
+      name: "manage_pdf_resolvers",
+      arguments: { action: "disable" },
+    }),
+  ); // cleanup
+  t.assertTrue(!!r.greySourceWarning, "fetch must warn when scihub enabled");
+});
 ```
 
 - [ ] **Step 4: 编译 + 单测 + Commit**
@@ -345,6 +525,7 @@ git commit -m "feat(download): find_missing_pdfs grey-source warning + auto-dism
 - [ ] **Step 1: prefs.js 加默认值**（前缀 `config.prefsPrefix` 自动补全）
 
 `addon/prefs.js` 末尾追加：
+
 ```js
 pref("scihub.enabled", false);
 pref("scihub.sources", "");
@@ -353,6 +534,7 @@ pref("scihub.sources", "");
 - [ ] **Step 2: ftl 文案**（en-US 与 zh-CN 各加）
 
 `addon/locale/zh-CN/preferences.ftl` 追加：
+
 ```
 pref-scihub-enable-text = 查找全文时也用 Sci-Hub / Anna's Archive（灰色源）
 pref-scihub-enable-sub = 启用后，Zotero 的「查找可用 PDF」（右键 / MCP 工具）在免费源找不到时会尝试这些源。仅手动触发，不后台自动访问。灰色源合规风险由你自行承担。
@@ -363,6 +545,7 @@ pref-scihub-remove = 删除
 ```
 
 `addon/locale/en-US/preferences.ftl` 追加：
+
 ```
 pref-scihub-enable-text = Also use Sci-Hub / Anna's Archive (grey sources) for full-text
 pref-scihub-enable-sub = When enabled, Zotero's "Find Available PDF" (right-click / MCP tool) falls back to these sources if free sources have nothing. Manual-only, never accessed in the background. Legal compliance is your responsibility.
@@ -386,24 +569,39 @@ git commit -m "feat(download): scihub prefs defaults + panel locale strings"
 - [ ] **Step 1: 在合适位置（如 eval/write 开关那组之后）插入 Sci-Hub 区块**
 
 参照现有 `.zmp-tog` 开关 + `.zmp-sw` 行结构，插入：
+
 ```html
 <html:div class="zmp-sw">
   <html:label class="zmp-tog">
-    <html:input type="checkbox" id="zotero-mcp-scihub-enabled"/>
-    <html:span data-l10n-id="pref-scihub-enable-text"/>
+    <html:input type="checkbox" id="zotero-mcp-scihub-enabled" />
+    <html:span data-l10n-id="pref-scihub-enable-text" />
   </html:label>
-  <html:div class="zmp-sub" data-l10n-id="pref-scihub-enable-sub"/>
+  <html:div class="zmp-sub" data-l10n-id="pref-scihub-enable-sub" />
 </html:div>
 <html:div id="scihub-sources-section" style="display:none">
-  <html:div class="zmp-sub" data-l10n-id="pref-scihub-sources-label"/>
+  <html:div class="zmp-sub" data-l10n-id="pref-scihub-sources-label" />
   <html:div id="scihub-sources-list"></html:div>
   <html:div class="zmp-bg">
-    <html:input type="text" id="scihub-add-url" class="zmp-fi" placeholder="https://sci-hub.xx/{doi}"/>
-    <html:button class="zmp-b zmp-bp" id="scihub-add-btn" data-l10n-id="pref-scihub-add"/>
-    <html:button class="zmp-b" id="scihub-reset-btn" data-l10n-id="pref-scihub-reset"/>
+    <html:input
+      type="text"
+      id="scihub-add-url"
+      class="zmp-fi"
+      placeholder="https://sci-hub.xx/{doi}"
+    />
+    <html:button
+      class="zmp-b zmp-bp"
+      id="scihub-add-btn"
+      data-l10n-id="pref-scihub-add"
+    />
+    <html:button
+      class="zmp-b"
+      id="scihub-reset-btn"
+      data-l10n-id="pref-scihub-reset"
+    />
   </html:div>
 </html:div>
 ```
+
 （class 名以文件现有为准——`grep -n 'zmp-' addon/content/preferences.xhtml` 核对 `.zmp-sw/.zmp-tog/.zmp-sub/.zmp-bg/.zmp-b/.zmp-bp/.zmp-fi` 实际存在的类，用现有的。）
 
 - [ ] **Step 2: Commit**
@@ -428,9 +626,18 @@ const SCIHUB_ENABLED_KEY = "extensions.zotero.zotero-mcp-plugin.scihub.enabled";
 const SCIHUB_SOURCES_KEY = "extensions.zotero.zotero-mcp-plugin.scihub.sources";
 const FINDPDFS_KEY = "extensions.zotero.findPDFs.resolvers";
 
-function readScihubSources(): { url: string; selector?: string; attribute?: string }[] {
+function readScihubSources(): {
+  url: string;
+  selector?: string;
+  attribute?: string;
+}[] {
   const raw = Zotero.Prefs.get(SCIHUB_SOURCES_KEY, true);
-  try { const a = JSON.parse(String(raw || "[]")); return Array.isArray(a) ? a : []; } catch { return []; }
+  try {
+    const a = JSON.parse(String(raw || "[]"));
+    return Array.isArray(a) ? a : [];
+  } catch {
+    return [];
+  }
 }
 function writeScihubSourcesAndSync(doc: Document, sources: { url: string }[]) {
   Zotero.Prefs.set(SCIHUB_SOURCES_KEY, JSON.stringify(sources), true);
@@ -441,7 +648,11 @@ function syncScihubToResolvers() {
   // 复用 scihubSources 纯函数，避免面板与 MCP 两套逻辑漂移
   const enabled = Zotero.Prefs.get(SCIHUB_ENABLED_KEY, true) === true;
   const sources = readScihubSources();
-  const next = syncScihubResolvers(enabled, sources, Zotero.Prefs.get(FINDPDFS_KEY, true));
+  const next = syncScihubResolvers(
+    enabled,
+    sources,
+    Zotero.Prefs.get(FINDPDFS_KEY, true),
+  );
   Zotero.Prefs.set(FINDPDFS_KEY, JSON.stringify(next), true);
 }
 function renderScihubList(doc: Document) {
@@ -484,7 +695,9 @@ function updateScihubUI(doc: Document, enabled: boolean) {
   if (section) section.style.display = enabled ? "" : "none";
 }
 export function bindScihubPanel(doc: Document) {
-  const toggle = doc.querySelector("#zotero-mcp-scihub-enabled") as HTMLInputElement;
+  const toggle = doc.querySelector(
+    "#zotero-mcp-scihub-enabled",
+  ) as HTMLInputElement;
   if (toggle) {
     toggle.checked = Zotero.Prefs.get(SCIHUB_ENABLED_KEY, true) === true;
     updateScihubUI(doc, toggle.checked);
@@ -492,7 +705,11 @@ export function bindScihubPanel(doc: Document) {
       Zotero.Prefs.set(SCIHUB_ENABLED_KEY, toggle.checked, true);
       // 首次启用且无源 → 灌默认
       if (toggle.checked && !readScihubSources().length) {
-        Zotero.Prefs.set(SCIHUB_SOURCES_KEY, JSON.stringify(DEFAULT_SCIHUB_SOURCES), true);
+        Zotero.Prefs.set(
+          SCIHUB_SOURCES_KEY,
+          JSON.stringify(DEFAULT_SCIHUB_SOURCES),
+          true,
+        );
       }
       syncScihubToResolvers();
       updateScihubUI(doc, toggle.checked);
@@ -514,7 +731,9 @@ export function bindScihubPanel(doc: Document) {
   }
   const resetBtn = doc.querySelector("#scihub-reset-btn") as HTMLElement;
   if (resetBtn) {
-    resetBtn.addEventListener("click", () => writeScihubSourcesAndSync(doc, DEFAULT_SCIHUB_SOURCES.slice()));
+    resetBtn.addEventListener("click", () =>
+      writeScihubSourcesAndSync(doc, DEFAULT_SCIHUB_SOURCES.slice()),
+    );
   }
   renderScihubList(doc);
 }
@@ -567,6 +786,7 @@ Run: `node %TEMP%/deploy-xpi.mjs`，再 `mcp__zotero__install_plugin_from_url { 
 ```
 run_javascript: return await Zotero.ZoteroMCPSelfTest.run('protocol');
 ```
+
 Expected: `failed: 0`；新增 2 场景（enable/disable、find_missing_pdfs warn）passed。
 
 - [ ] **Step 6: 手动 UI 真机验证**（用户在目标 Zotero 操作，或经 run_javascript 模拟 pref）

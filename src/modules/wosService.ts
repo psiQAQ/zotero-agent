@@ -33,8 +33,17 @@ export const WOS_PLAN_POLICIES = {
 } as const;
 
 const DATABASES = new Set([
-  "WOS", "BIOABS", "BCI", "BIOSIS", "CCC", "DIIDW",
-  "DRCI", "MEDLINE", "ZOOREC", "PPRN", "WOK",
+  "WOS",
+  "BIOABS",
+  "BCI",
+  "BIOSIS",
+  "CCC",
+  "DIIDW",
+  "DRCI",
+  "MEDLINE",
+  "ZOOREC",
+  "PPRN",
+  "WOK",
 ]);
 
 const SORT_FIELDS = {
@@ -64,14 +73,23 @@ export interface WosServiceDeps {
   gate: WosRequestGate;
 }
 
-function integerInRange(value: unknown, fallback: number, min: number, max: number): number {
+function integerInRange(
+  value: unknown,
+  fallback: number,
+  min: number,
+  max: number,
+): number {
   const parsed = Math.floor(Number(value));
-  return Number.isFinite(parsed) ? Math.min(max, Math.max(min, parsed)) : fallback;
+  return Number.isFinite(parsed)
+    ? Math.min(max, Math.max(min, parsed))
+    : fallback;
 }
 
 function selectedPlan(value: unknown): WosPlan {
   const plan = String(value ?? "trial") as WosPlan;
-  return Object.prototype.hasOwnProperty.call(WOS_PLAN_POLICIES, plan) ? plan : "trial";
+  return Object.prototype.hasOwnProperty.call(WOS_PLAN_POLICIES, plan)
+    ? plan
+    : "trial";
 }
 
 export function calculateEffectiveMaxResults(
@@ -81,7 +99,11 @@ export function calculateEffectiveMaxResults(
 ): number {
   const requestedLimit = integerInRange(requested, 50, 1, 1000);
   const configuredLimit = integerInRange(configured, 100, 1, 1000);
-  return Math.min(requestedLimit, configuredLimit, WOS_PLAN_POLICIES[plan].maxRecordsPerCall);
+  return Math.min(
+    requestedLimit,
+    configuredLimit,
+    WOS_PLAN_POLICIES[plan].maxRecordsPerCall,
+  );
 }
 
 export function nextWosUsageState(
@@ -113,7 +135,10 @@ export function createWosRequestGate(
         lastStartedAt = now();
         return work();
       });
-      tail = run.then(() => undefined, () => undefined);
+      tail = run.then(
+        () => undefined,
+        () => undefined,
+      );
       return run;
     },
   };
@@ -128,33 +153,43 @@ function pageRange(pages: any): string | undefined {
 }
 
 function optionalString(value: unknown): string | undefined {
-  return value === null || value === undefined || value === "" ? undefined : String(value);
+  return value === null || value === undefined || value === ""
+    ? undefined
+    : String(value);
 }
 
 export function normalizeWosDocument(document: any, database: string): any {
   const source = document?.source ?? {};
-  const citations = Array.isArray(document?.citations) ? document.citations : [];
-  const citation = citations.find((entry: any) => entry?.db === database)
-    ?? citations.find((entry: any) => entry?.db === "WOS");
+  const citations = Array.isArray(document?.citations)
+    ? document.citations
+    : [];
+  const citation =
+    citations.find((entry: any) => entry?.db === database) ??
+    citations.find((entry: any) => entry?.db === "WOS");
 
   return {
     uid: String(document?.uid ?? ""),
     title: optionalString(document?.title) ?? null,
-    documentTypes: Array.isArray(document?.types) ? document.types.map(String) : [],
+    documentTypes: Array.isArray(document?.types)
+      ? document.types.map(String)
+      : [],
     authors: Array.isArray(document?.names?.authors)
       ? document.names.authors
-        .filter((author: any) => author?.displayName)
-        .map((author: any) => ({
-          displayName: String(author.displayName),
-          wosStandard: optionalString(author.wosStandard),
-          researcherId: optionalString(author.researcherId),
-        }))
+          .filter((author: any) => author?.displayName)
+          .map((author: any) => ({
+            displayName: String(author.displayName),
+            wosStandard: optionalString(author.wosStandard),
+            researcherId: optionalString(author.researcherId),
+          }))
       : [],
     source: {
       title: optionalString(source.sourceTitle),
-      year: typeof source.publishYear === "number"
-        ? source.publishYear
-        : (Number.isFinite(Number(source.publishYear)) ? Number(source.publishYear) : undefined),
+      year:
+        typeof source.publishYear === "number"
+          ? source.publishYear
+          : Number.isFinite(Number(source.publishYear))
+            ? Number(source.publishYear)
+            : undefined,
       month: optionalString(source.publishMonth),
       volume: optionalString(source.volume),
       issue: optionalString(source.issue),
@@ -172,7 +207,9 @@ export function normalizeWosDocument(document: any, database: string): any {
     keywords: Array.isArray(document?.keywords?.authorKeywords)
       ? document.keywords.authorKeywords.map(String)
       : [],
-    timesCited: Number.isFinite(Number(citation?.count)) ? Number(citation.count) : null,
+    timesCited: Number.isFinite(Number(citation?.count))
+      ? Number(citation.count)
+      : null,
     links: {
       record: optionalString(document?.links?.record),
       citingArticles: optionalString(document?.links?.citingArticles),
@@ -183,13 +220,23 @@ export function normalizeWosDocument(document: any, database: string): any {
 }
 
 function mappedRequestError(error: any): Error {
-  const status = Number(error?.status ?? error?.xmlhttp?.status ?? error?.response?.status);
+  const status = Number(
+    error?.status ?? error?.xmlhttp?.status ?? error?.response?.status,
+  );
   if (status === 400) return new Error("Web of Science rejected the query");
-  if (status === 401) return new Error("Web of Science API Key is missing or invalid");
-  if (status === 403) return new Error("Web of Science subscription does not permit this request");
+  if (status === 401)
+    return new Error("Web of Science API Key is missing or invalid");
+  if (status === 403)
+    return new Error(
+      "Web of Science subscription does not permit this request",
+    );
   if (status === 404) return new Error("Web of Science resource was not found");
-  if (status === 429) return new Error("Web of Science rate limit or request quota was exceeded; no retry was attempted");
-  if (status >= 500) return new Error("Web of Science service is temporarily unavailable");
+  if (status === 429)
+    return new Error(
+      "Web of Science rate limit or request quota was exceeded; no retry was attempted",
+    );
+  if (status >= 500)
+    return new Error("Web of Science service is temporarily unavailable");
   return new Error("Web of Science request failed or timed out");
 }
 
@@ -202,14 +249,19 @@ function productionDeps(): WosServiceDeps {
   return {
     prefGet: (key) => Zotero.Prefs.get(PREF_PREFIX + key, true),
     prefSet: (key, value) => Zotero.Prefs.set(PREF_PREFIX + key, value, true),
-    request: (method, url, options) => Zotero.HTTP.request(method, url, options),
+    request: (method, url, options) =>
+      Zotero.HTTP.request(method, url, options),
     now: () => Date.now(),
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     gate: productionGate,
   };
 }
 
-function reserveRequest(policy: (typeof WOS_PLAN_POLICIES)[WosPlan], plan: WosPlan, deps: WosServiceDeps): number {
+function reserveRequest(
+  policy: (typeof WOS_PLAN_POLICIES)[WosPlan],
+  plan: WosPlan,
+  deps: WosServiceDeps,
+): number {
   const usage = nextWosUsageState(
     deps.prefGet("wos.usageDateUtc"),
     deps.prefGet("wos.requestsToday"),
@@ -239,7 +291,9 @@ export async function searchWebOfScience(
 
   const plan = selectedPlan(deps.prefGet("wos.plan"));
   const policy = WOS_PLAN_POLICIES[plan];
-  const database = String(options.database ?? deps.prefGet("wos.database") ?? "WOS").toUpperCase();
+  const database = String(
+    options.database ?? deps.prefGet("wos.database") ?? "WOS",
+  ).toUpperCase();
   if (!DATABASES.has(database)) {
     throw new Error(`Unsupported Web of Science database: ${database}`);
   }
@@ -258,7 +312,8 @@ export async function searchWebOfScience(
     plan,
   );
   const pageSize = Math.min(50, effectiveMaxResults);
-  const timeout = integerInRange(deps.prefGet("wos.timeoutSeconds"), 30, 5, 600) * 1000;
+  const timeout =
+    integerInRange(deps.prefGet("wos.timeoutSeconds"), 30, 5, 600) * 1000;
   const records: any[] = [];
   let total = 0;
   let page = 1;
@@ -277,15 +332,13 @@ export async function searchWebOfScience(
     reserveRequest(policy, plan, deps);
     let response: any;
     try {
-      response = await deps.gate.run(policy.minIntervalMs, () => deps.request(
-        "GET",
-        `${WOS_BASE_URL}?${params.toString()}`,
-        {
+      response = await deps.gate.run(policy.minIntervalMs, () =>
+        deps.request("GET", `${WOS_BASE_URL}?${params.toString()}`, {
           headers: { Accept: "application/json", "X-ApiKey": apiKey },
           responseType: "json",
           timeout,
-        },
-      ));
+        }),
+      );
     } catch (error) {
       throw mappedRequestError(error);
     }
@@ -294,7 +347,9 @@ export async function searchWebOfScience(
     const body = response?.response ?? response ?? {};
     const hits = Array.isArray(body.hits) ? body.hits : [];
     total = Math.max(0, Math.floor(Number(body.metadata?.total) || 0));
-    records.push(...hits.map((hit: any) => normalizeWosDocument(hit, database)));
+    records.push(
+      ...hits.map((hit: any) => normalizeWosDocument(hit, database)),
+    );
 
     if (records.length >= effectiveMaxResults) break;
     if (total > 0 && records.length >= total) break;

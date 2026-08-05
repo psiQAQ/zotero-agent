@@ -49,11 +49,15 @@ export async function runUserJavaScript(
   const scope: Record<string, any> = { ...globals, console: consoleShim };
   const names = Object.keys(scope);
   const values = names.map((n) => scope[n]);
-  const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor as any;
+  const AsyncFunction = Object.getPrototypeOf(async function () {})
+    .constructor as any;
 
   try {
     const fn = new AsyncFunction(...names, code);
-    const ms = Math.min(Math.max(Math.floor(timeoutMs) || DEFAULT_TIMEOUT_MS, 1), MAX_TIMEOUT_MS);
+    const ms = Math.min(
+      Math.max(Math.floor(timeoutMs) || DEFAULT_TIMEOUT_MS, 1),
+      MAX_TIMEOUT_MS,
+    );
     let timer: any;
     const timeout = new Promise<never>((_, reject) => {
       timer = setTimeout(() => reject(new EvalTimeout(ms)), ms);
@@ -93,6 +97,10 @@ export async function runUserJavaScript(
         },
       };
     }
-    return { result: null, logs, error: { message: e?.message ?? String(e), stack: e?.stack } };
+    return {
+      result: null,
+      logs,
+      error: { message: e?.message ?? String(e), stack: e?.stack },
+    };
   }
 }

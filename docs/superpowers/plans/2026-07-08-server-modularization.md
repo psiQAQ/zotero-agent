@@ -15,6 +15,7 @@
 ### Task 1: 删除 mcpTest.ts 死模块
 
 **Files:**
+
 - Delete: `src/modules/mcpTest.ts`
 
 - [ ] **Step 1: 确认无引用**
@@ -28,6 +29,7 @@ Expected: 0 行（若有引用——大概率在偏好页或菜单注册——�
 git rm src/modules/mcpTest.ts
 npm run build && npm run test:unit
 ```
+
 Expected: 编译零错误、单测全绿。
 
 - [ ] **Step 3: Commit**
@@ -46,6 +48,7 @@ git commit -m "refactor: drop mcpTest.ts (superseded by selfTest.ts)"
 # 行数基线
 wc -l src/modules/streamableMCPServer.ts
 ```
+
 经 MCP 调 `tools/list` 保存完整工具清单 JSON 到本地（工具数、每个工具的 name+schema hash）；部署当前 main 版本跑一次 `Zotero.ZoteroAgentSelfTest.run('protocol')` 记录 passed 数。这三样是重构后的对照物。
 
 - [ ] **Step 2: 无 commit（只是记录，贴进后续 commit message）**
@@ -55,6 +58,7 @@ wc -l src/modules/streamableMCPServer.ts
 ### Task 3: 抽出工具定义表
 
 **Files:**
+
 - Create: `src/modules/toolDefinitions.ts`
 - Modify: `src/modules/streamableMCPServer.ts`
 
@@ -77,6 +81,7 @@ export const TOOL_DEFINITIONS: any[] = [
 ```bash
 npm run build && npm run test:unit
 ```
+
 再 diff 工具清单：部署后调 `tools/list`，与 Task 2 基线逐 name 比对一致（数量、顺序、schema）。
 
 - [ ] **Step 3: Commit**
@@ -91,8 +96,9 @@ git commit -m "refactor: extract tool definitions to toolDefinitions.ts (pure mo
 ### Task 4: handler 按域拆分（六批，每批一 commit）
 
 **Files:**
+
 - Create: `src/modules/handlers/searchHandlers.ts`（search_library / search_libraries / search_annotations / search_fulltext / semantic_search / find_similar / semantic_status / fulltext_database / get_item_abstract / get_content / get_item_details / get_annotations / get_libraries）
-- Create: `src/modules/handlers/collectionHandlers.ts`（get/search/create/update/delete_collection、get_collection_* / get_subcollections / add_items_to_collection / remove_items_from_collection）
+- Create: `src/modules/handlers/collectionHandlers.ts`（get/search/create/update/delete*collection、get_collection*\* / get_subcollections / add_items_to_collection / remove_items_from_collection）
 - Create: `src/modules/handlers/writeHandlers.ts`（write_note / write_tag / write_metadata / write_item / batch_update_tags / find_duplicates / merge_duplicates）
 - Create: `src/modules/handlers/scholarlyHandlers.ts`（import_by_identifier / import_bibliography / enrich_item_metadata / find_doi / check_retractions / find_related_papers / synthesize_annotations / upgrade_preprints / extract_identifier_from_pdf）
 - Create: `src/modules/handlers/pdfHandlers.ts`（find_missing_pdfs / manage_pdf_resolvers）
@@ -118,10 +124,20 @@ export type ToolHandler = (ctx: HandlerCtx) => Promise<any>;
 - [ ] **Step 2-7: 每批一个域：机械搬运 case 块 → 该域文件导出 `export const searchHandlers: Record<string, ToolHandler>`；主文件 switch 里删除对应 case，改由查找表分发：**
 
 ```ts
-const HANDLERS: Record<string, ToolHandler> = { ...searchHandlers, ...collectionHandlers, ...writeHandlers, ...scholarlyHandlers, ...pdfHandlers, ...devHandlers };
+const HANDLERS: Record<string, ToolHandler> = {
+  ...searchHandlers,
+  ...collectionHandlers,
+  ...writeHandlers,
+  ...scholarlyHandlers,
+  ...pdfHandlers,
+  ...devHandlers,
+};
 // switch default 前：
 const h = HANDLERS[name];
-if (h) { result = await h({ args, ztoolkit, config }); break; }
+if (h) {
+  result = await h({ args, ztoolkit, config });
+  break;
+}
 ```
 
 每完成一个域：`npm run build && npm run test:unit` 绿 → commit（`refactor: move <domain> handlers out of streamableMCPServer`）。**搬运纪律**：不改逻辑、不改错误消息文案（selfTest 断言依赖它们）、不顺手优化。

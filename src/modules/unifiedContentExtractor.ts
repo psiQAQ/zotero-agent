@@ -1,17 +1,24 @@
 /**
  * Unified Content Extractor for Zotero Agent
- * 
+ *
  * This replaces the overlapping functionality of:
  * - get_item_pdf_content
- * - get_item_fulltext  
+ * - get_item_fulltext
  * - get_attachment_content
  */
 
 import { PDFProcessor } from "./pdfProcessor";
 import { MCPSettingsService } from "./mcpSettingsService";
-import { IntelligentContentProcessor, ContentControl, ProcessingResult } from "./intelligentContentProcessor";
+import {
+  IntelligentContentProcessor,
+  ContentControl,
+  ProcessingResult,
+} from "./intelligentContentProcessor";
 import { TextFormatter } from "./textFormatter";
-import { readZoteroFulltextCache, ZoteroCachedFulltext } from "./zoteroFulltext";
+import {
+  readZoteroFulltextCache,
+  ZoteroCachedFulltext,
+} from "./zoteroFulltext";
 
 declare let Zotero: any;
 declare let ztoolkit: ZToolkit;
@@ -57,7 +64,6 @@ interface PDFTextResult {
 }
 
 export class UnifiedContentExtractor {
-
   private intelligentProcessor = new IntelligentContentProcessor();
 
   /**
@@ -71,18 +77,25 @@ export class UnifiedContentExtractor {
     libraryID: number = Zotero.Libraries.userLibraryID,
   ): Promise<ContentResult> {
     try {
-      const item = await Zotero.Items.getByLibraryAndKeyAsync(libraryID, itemKey);
+      const item = await Zotero.Items.getByLibraryAndKeyAsync(
+        libraryID,
+        itemKey,
+      );
       if (!item) {
         throw new Error(`Item with key ${itemKey} not found`);
       }
 
-      ztoolkit.log(`[UnifiedContentExtractor] Getting content for item ${itemKey}`);
+      ztoolkit.log(
+        `[UnifiedContentExtractor] Getting content for item ${itemKey}`,
+      );
 
       // Get effective mode and settings
-      const effectiveMode = mode || MCPSettingsService.get('content.mode');
+      const effectiveMode = mode || MCPSettingsService.get("content.mode");
       const modeConfig = this.getModeConfiguration(effectiveMode);
-      
-      ztoolkit.log(`[UnifiedContentExtractor] Using output mode: ${effectiveMode}`);
+
+      ztoolkit.log(
+        `[UnifiedContentExtractor] Using output mode: ${effectiveMode}`,
+      );
 
       // Default include all content types, but apply mode-based filtering
       const options = {
@@ -91,7 +104,7 @@ export class UnifiedContentExtractor {
         notes: true,
         abstract: true,
         webpage: modeConfig.includeWebpage,
-        ...include
+        ...include,
       };
 
       const result: ContentResult = {
@@ -107,9 +120,9 @@ export class UnifiedContentExtractor {
             maxContentLength: modeConfig.maxContentLength,
             maxAttachments: modeConfig.maxAttachments,
             maxNotes: modeConfig.maxNotes,
-            truncated: false
-          }
-        }
+            truncated: false,
+          },
+        },
       };
 
       // Extract abstract
@@ -119,49 +132,72 @@ export class UnifiedContentExtractor {
           result.content.abstract = {
             content: abstract,
             length: abstract.length,
-            type: 'abstract'
+            type: "abstract",
           };
-          result.metadata.sources.push('abstract');
+          result.metadata.sources.push("abstract");
           result.metadata.totalLength += abstract.length;
         }
       }
 
       // Extract attachments (PDF and others) with intelligent processing
       if (options.pdf || options.attachments) {
-        const attachments = await this.extractAttachments(item, options, modeConfig, effectiveMode, contentControl);
+        const attachments = await this.extractAttachments(
+          item,
+          options,
+          modeConfig,
+          effectiveMode,
+          contentControl,
+        );
         if (attachments.length > 0) {
           result.content.attachments = attachments;
-          result.metadata.sources.push('attachments');
-          result.metadata.totalLength += attachments.reduce((sum: number, att: any) => sum + att.length, 0);
+          result.metadata.sources.push("attachments");
+          result.metadata.totalLength += attachments.reduce(
+            (sum: number, att: any) => sum + att.length,
+            0,
+          );
         }
       }
 
       // Extract notes with intelligent processing
       if (options.notes) {
-        const notes = await this.extractNotes(item, modeConfig, effectiveMode, contentControl);
+        const notes = await this.extractNotes(
+          item,
+          modeConfig,
+          effectiveMode,
+          contentControl,
+        );
         if (notes.length > 0) {
           result.content.notes = notes;
-          result.metadata.sources.push('notes');
-          result.metadata.totalLength += notes.reduce((sum: number, note: any) => sum + note.length, 0);
+          result.metadata.sources.push("notes");
+          result.metadata.totalLength += notes.reduce(
+            (sum: number, note: any) => sum + note.length,
+            0,
+          );
         }
       }
 
       // Extract webpage snapshots (skip snapshots already returned as attachments)
       if (options.webpage) {
-        const processedKeys = new Set<string>((result.content.attachments || []).map((a: any) => a.attachmentKey));
+        const processedKeys = new Set<string>(
+          (result.content.attachments || []).map((a: any) => a.attachmentKey),
+        );
         const webpage = await this.extractWebpageContent(item, processedKeys);
         if (webpage) {
           result.content.webpage = webpage;
-          result.metadata.sources.push('webpage');
+          result.metadata.sources.push("webpage");
           result.metadata.totalLength += webpage.length;
         }
       }
 
-      ztoolkit.log(`[UnifiedContentExtractor] Extracted ${result.metadata.totalLength} characters from ${result.metadata.sources.length} sources`);
+      ztoolkit.log(
+        `[UnifiedContentExtractor] Extracted ${result.metadata.totalLength} characters from ${result.metadata.sources.length} sources`,
+      );
       return result;
-
     } catch (error) {
-      ztoolkit.log(`[UnifiedContentExtractor] Error in getItemContent: ${error}`, "error");
+      ztoolkit.log(
+        `[UnifiedContentExtractor] Error in getItemContent: ${error}`,
+        "error",
+      );
       throw error;
     }
   }
@@ -176,21 +212,33 @@ export class UnifiedContentExtractor {
     libraryID: number = Zotero.Libraries.userLibraryID,
   ): Promise<any> {
     try {
-      const attachment = await Zotero.Items.getByLibraryAndKeyAsync(libraryID, attachmentKey);
+      const attachment = await Zotero.Items.getByLibraryAndKeyAsync(
+        libraryID,
+        attachmentKey,
+      );
       if (!attachment?.isAttachment()) {
         throw new Error(`Attachment with key ${attachmentKey} not found`);
       }
 
-      ztoolkit.log(`[UnifiedContentExtractor] Processing attachment: ${attachmentKey}`);
+      ztoolkit.log(
+        `[UnifiedContentExtractor] Processing attachment: ${attachmentKey}`,
+      );
 
       // Get effective mode and configuration
-      const effectiveMode = mode || MCPSettingsService.get('content.mode');
+      const effectiveMode = mode || MCPSettingsService.get("content.mode");
       const modeConfig = this.getModeConfiguration(effectiveMode);
 
-      return await this.processAttachment(attachment, modeConfig, effectiveMode, contentControl);
-
+      return await this.processAttachment(
+        attachment,
+        modeConfig,
+        effectiveMode,
+        contentControl,
+      );
     } catch (error) {
-      ztoolkit.log(`[UnifiedContentExtractor] Error in getAttachmentContent: ${error}`, "error");
+      ztoolkit.log(
+        `[UnifiedContentExtractor] Error in getAttachmentContent: ${error}`,
+        "error",
+      );
       throw error;
     }
   }
@@ -200,7 +248,7 @@ export class UnifiedContentExtractor {
    */
   private extractAbstract(item: any): string | null {
     try {
-      const abstract = item.getField('abstractNote');
+      const abstract = item.getField("abstractNote");
       return abstract && abstract.trim().length > 0 ? abstract.trim() : null;
     } catch (error) {
       return null;
@@ -210,14 +258,21 @@ export class UnifiedContentExtractor {
   /**
    * Extract content from all attachments with intelligent processing
    */
-  private async extractAttachments(item: any, options: ContentIncludeOptions, modeConfig: any, mode: string, contentControl?: ContentControl): Promise<any[]> {
+  private async extractAttachments(
+    item: any,
+    options: ContentIncludeOptions,
+    modeConfig: any,
+    mode: string,
+    contentControl?: ContentControl,
+  ): Promise<any[]> {
     const attachments = [];
     const attachmentIDs = item.getAttachments();
 
     // Apply attachment limit based on mode
-    const limitedAttachmentIDs = modeConfig.maxAttachments > 0 
-      ? attachmentIDs.slice(0, modeConfig.maxAttachments)
-      : attachmentIDs;
+    const limitedAttachmentIDs =
+      modeConfig.maxAttachments > 0
+        ? attachmentIDs.slice(0, modeConfig.maxAttachments)
+        : attachmentIDs;
 
     for (const attachmentID of limitedAttachmentIDs) {
       try {
@@ -229,12 +284,20 @@ export class UnifiedContentExtractor {
         if (isPDF && !options.pdf) continue;
         if (!isPDF && !options.attachments) continue;
 
-        const attachmentContent = await this.processAttachment(attachment, modeConfig, mode, contentControl);
+        const attachmentContent = await this.processAttachment(
+          attachment,
+          modeConfig,
+          mode,
+          contentControl,
+        );
         if (attachmentContent && attachmentContent.content) {
           attachments.push(attachmentContent);
         }
       } catch (error) {
-        ztoolkit.log(`[UnifiedContentExtractor] Error extracting attachment ${attachmentID}: ${error}`, "warn");
+        ztoolkit.log(
+          `[UnifiedContentExtractor] Error extracting attachment ${attachmentID}: ${error}`,
+          "warn",
+        );
       }
     }
 
@@ -244,24 +307,36 @@ export class UnifiedContentExtractor {
   /**
    * Extract notes content with intelligent processing
    */
-  private async extractNotes(item: any, modeConfig: any, mode: string, contentControl?: ContentControl): Promise<any[]> {
+  private async extractNotes(
+    item: any,
+    modeConfig: any,
+    mode: string,
+    contentControl?: ContentControl,
+  ): Promise<any[]> {
     const notes = [];
     const noteIDs = item.getNotes();
 
     // Apply notes limit based on mode
-    const limitedNoteIDs = modeConfig.maxNotes > 0 
-      ? noteIDs.slice(0, modeConfig.maxNotes)
-      : noteIDs;
+    const limitedNoteIDs =
+      modeConfig.maxNotes > 0 ? noteIDs.slice(0, modeConfig.maxNotes) : noteIDs;
 
     for (const noteID of limitedNoteIDs) {
       try {
         const note = Zotero.Items.get(noteID);
-        const noteContent = await this.extractNoteContent(note, modeConfig, mode, contentControl);
+        const noteContent = await this.extractNoteContent(
+          note,
+          modeConfig,
+          mode,
+          contentControl,
+        );
         if (noteContent) {
           notes.push(noteContent);
         }
       } catch (error) {
-        ztoolkit.log(`[UnifiedContentExtractor] Error extracting note ${noteID}: ${error}`, "warn");
+        ztoolkit.log(
+          `[UnifiedContentExtractor] Error extracting note ${noteID}: ${error}`,
+          "warn",
+        );
       }
     }
 
@@ -271,7 +346,12 @@ export class UnifiedContentExtractor {
   /**
    * Extract single note content with intelligent processing
    */
-  private async extractNoteContent(note: any, modeConfig: any, mode: string, contentControl?: ContentControl): Promise<any> {
+  private async extractNoteContent(
+    note: any,
+    modeConfig: any,
+    mode: string,
+    contentControl?: ContentControl,
+  ): Promise<any> {
     try {
       if (!note || !note.isNote()) {
         return null;
@@ -288,39 +368,59 @@ export class UnifiedContentExtractor {
         preserveParagraphs: settings.preserveFormatting,
         preserveHeadings: settings.preserveHeadings,
         preserveLists: settings.preserveLists,
-        preserveEmphasis: settings.preserveEmphasis
+        preserveEmphasis: settings.preserveEmphasis,
       });
-      
+
       // Apply intelligent processing if content is long enough
       let processedResult: ProcessingResult | null = null;
       let finalContent = plainText;
-      
-      if (plainText.length > 200 && mode !== 'complete') { // Use intelligent processing for longer notes
+
+      if (plainText.length > 200 && mode !== "complete") {
+        // Use intelligent processing for longer notes
         try {
-          processedResult = await this.intelligentProcessor.processContent(plainText, mode, contentControl);
+          processedResult = await this.intelligentProcessor.processContent(
+            plainText,
+            mode,
+            contentControl,
+          );
           finalContent = processedResult.processedText;
         } catch (error) {
-          ztoolkit.log(`[UnifiedContentExtractor] Intelligent processing failed for note, falling back: ${error}`, "warn");
+          ztoolkit.log(
+            `[UnifiedContentExtractor] Intelligent processing failed for note, falling back: ${error}`,
+            "warn",
+          );
           // Fallback to simple truncation
-          if (modeConfig.maxContentLength > 0 && plainText.length > modeConfig.maxContentLength) {
-            finalContent = this.smartTruncate(plainText, modeConfig.maxContentLength);
+          if (
+            modeConfig.maxContentLength > 0 &&
+            plainText.length > modeConfig.maxContentLength
+          ) {
+            finalContent = this.smartTruncate(
+              plainText,
+              modeConfig.maxContentLength,
+            );
           }
         }
-      } else if (modeConfig.maxContentLength > 0 && plainText.length > modeConfig.maxContentLength) {
+      } else if (
+        modeConfig.maxContentLength > 0 &&
+        plainText.length > modeConfig.maxContentLength
+      ) {
         // Simple truncation for short content or full mode
-        finalContent = this.smartTruncate(plainText, modeConfig.maxContentLength);
+        finalContent = this.smartTruncate(
+          plainText,
+          modeConfig.maxContentLength,
+        );
       }
 
       const result = {
         noteKey: note.key,
-        title: note.getNoteTitle() || 'Untitled Note',
+        title: note.getNoteTitle() || "Untitled Note",
         content: finalContent,
         htmlContent: noteText,
         length: finalContent.length,
         originalLength: plainText.length,
         truncated: finalContent.length < plainText.length,
         dateModified: note.dateModified,
-        type: 'note'
+        type: "note",
       };
 
       // Add intelligent processing metadata if used
@@ -331,13 +431,16 @@ export class UnifiedContentExtractor {
           preservationRatio: processedResult.metadata.preservationRatio,
           averageImportance: processedResult.metadata.averageImportance,
           selectedSentences: processedResult.metadata.selectedSentences,
-          totalSentences: processedResult.metadata.totalSentences
+          totalSentences: processedResult.metadata.totalSentences,
         };
       }
 
       return result;
     } catch (error) {
-      ztoolkit.log(`[UnifiedContentExtractor] Error extracting note content: ${error}`, "error");
+      ztoolkit.log(
+        `[UnifiedContentExtractor] Error extracting note content: ${error}`,
+        "error",
+      );
       return null;
     }
   }
@@ -345,9 +448,12 @@ export class UnifiedContentExtractor {
   /**
    * Extract webpage content from snapshots
    */
-  private async extractWebpageContent(item: any, skipKeys?: Set<string>): Promise<any> {
+  private async extractWebpageContent(
+    item: any,
+    skipKeys?: Set<string>,
+  ): Promise<any> {
     try {
-      const url = item.getField('url');
+      const url = item.getField("url");
       if (!url) {
         return null;
       }
@@ -357,7 +463,10 @@ export class UnifiedContentExtractor {
       for (const attachmentID of attachmentIDs) {
         const attachment = Zotero.Items.get(attachmentID);
         if (skipKeys && skipKeys.has(attachment.key)) continue;
-        if (attachment.attachmentContentType && attachment.attachmentContentType.includes('html')) {
+        if (
+          attachment.attachmentContentType &&
+          attachment.attachmentContentType.includes("html")
+        ) {
           const content = await this.extractHTMLText(attachment.getFilePath());
           if (content && content.length > 0) {
             const MAX_WEBPAGE_CHARS = 500000; // hard cap: this path had no truncation in any mode
@@ -371,8 +480,8 @@ export class UnifiedContentExtractor {
               content: trimmed,
               length: trimmed.length,
               truncated,
-              type: 'webpage_snapshot',
-              extractedAt: new Date().toISOString()
+              type: "webpage_snapshot",
+              extractedAt: new Date().toISOString(),
             };
           }
         }
@@ -380,7 +489,10 @@ export class UnifiedContentExtractor {
 
       return null;
     } catch (error) {
-      ztoolkit.log(`[UnifiedContentExtractor] Error extracting webpage content: ${error}`, "error");
+      ztoolkit.log(
+        `[UnifiedContentExtractor] Error extracting webpage content: ${error}`,
+        "error",
+      );
       return null;
     }
   }
@@ -388,20 +500,30 @@ export class UnifiedContentExtractor {
   /**
    * Process a single attachment with intelligent processing (unified logic)
    */
-  private async processAttachment(attachment: any, modeConfig: any, mode: string, contentControl?: ContentControl): Promise<any> {
+  private async processAttachment(
+    attachment: any,
+    modeConfig: any,
+    mode: string,
+    contentControl?: ContentControl,
+  ): Promise<any> {
     const filePath = attachment.getFilePath();
     const contentType = attachment.attachmentContentType;
     const filename = attachment.attachmentFilename;
 
     if (!filePath) {
-      ztoolkit.log(`[UnifiedContentExtractor] No file path for attachment ${attachment.key}`, "warn");
+      ztoolkit.log(
+        `[UnifiedContentExtractor] No file path for attachment ${attachment.key}`,
+        "warn",
+      );
       return null;
     }
 
-    ztoolkit.log(`[UnifiedContentExtractor] Processing attachment: ${filename} (${contentType})`);
+    ztoolkit.log(
+      `[UnifiedContentExtractor] Processing attachment: ${filename} (${contentType})`,
+    );
 
-    let content = '';
-    let extractionMethod = 'unknown';
+    let content = "";
+    let extractionMethod = "unknown";
     let fulltextIndex: PDFTextResult["fulltextIndex"];
 
     try {
@@ -413,10 +535,10 @@ export class UnifiedContentExtractor {
         fulltextIndex = extracted.fulltextIndex;
       } else if (this.isHTML(contentType)) {
         content = await this.extractHTMLText(filePath);
-        extractionMethod = 'html_parsing';
+        extractionMethod = "html_parsing";
       } else if (this.isText(contentType)) {
         content = await this.extractPlainText(filePath);
-        extractionMethod = 'text_reading';
+        extractionMethod = "text_reading";
       }
 
       if (!content || content.trim().length === 0) {
@@ -427,21 +549,41 @@ export class UnifiedContentExtractor {
       let processedResult: ProcessingResult | null = null;
       let finalContent = content.trim();
       const originalLength = finalContent.length;
-      
-      if (finalContent.length > 500 && mode !== 'complete') { // Use intelligent processing for longer content
+
+      if (finalContent.length > 500 && mode !== "complete") {
+        // Use intelligent processing for longer content
         try {
-          processedResult = await this.intelligentProcessor.processContent(finalContent, mode, contentControl);
+          processedResult = await this.intelligentProcessor.processContent(
+            finalContent,
+            mode,
+            contentControl,
+          );
           finalContent = processedResult.processedText;
         } catch (error) {
-          ztoolkit.log(`[UnifiedContentExtractor] Intelligent processing failed for attachment, falling back: ${error}`, "warn");
+          ztoolkit.log(
+            `[UnifiedContentExtractor] Intelligent processing failed for attachment, falling back: ${error}`,
+            "warn",
+          );
           // Fallback to simple truncation
-          if (modeConfig.maxContentLength > 0 && finalContent.length > modeConfig.maxContentLength) {
-            finalContent = this.smartTruncate(finalContent, modeConfig.maxContentLength);
+          if (
+            modeConfig.maxContentLength > 0 &&
+            finalContent.length > modeConfig.maxContentLength
+          ) {
+            finalContent = this.smartTruncate(
+              finalContent,
+              modeConfig.maxContentLength,
+            );
           }
         }
-      } else if (modeConfig.maxContentLength > 0 && finalContent.length > modeConfig.maxContentLength) {
+      } else if (
+        modeConfig.maxContentLength > 0 &&
+        finalContent.length > modeConfig.maxContentLength
+      ) {
         // Simple truncation for shorter content or full mode
-        finalContent = this.smartTruncate(finalContent, modeConfig.maxContentLength);
+        finalContent = this.smartTruncate(
+          finalContent,
+          modeConfig.maxContentLength,
+        );
       }
 
       const result = {
@@ -456,7 +598,7 @@ export class UnifiedContentExtractor {
         truncated: finalContent.length < originalLength,
         extractionMethod,
         extractedAt: new Date().toISOString(),
-        ...(fulltextIndex ? { fulltextIndex } : {})
+        ...(fulltextIndex ? { fulltextIndex } : {}),
       };
 
       // Add intelligent processing metadata if used
@@ -467,15 +609,17 @@ export class UnifiedContentExtractor {
           preservationRatio: processedResult.metadata.preservationRatio,
           averageImportance: processedResult.metadata.averageImportance,
           selectedSentences: processedResult.metadata.selectedSentences,
-          totalSentences: processedResult.metadata.totalSentences
+          totalSentences: processedResult.metadata.totalSentences,
         };
       }
 
       return result;
-
     } catch (error) {
       const errorMsg = error instanceof Error ? error.message : String(error);
-      ztoolkit.log(`[UnifiedContentExtractor] Error processing attachment ${attachment.key}: ${errorMsg}`, "error");
+      ztoolkit.log(
+        `[UnifiedContentExtractor] Error processing attachment ${attachment.key}: ${errorMsg}`,
+        "error",
+      );
 
       // Return partial result with error info instead of null
       return {
@@ -488,9 +632,9 @@ export class UnifiedContentExtractor {
         length: 0,
         originalLength: 0,
         truncated: false,
-        extractionMethod: 'error',
+        extractionMethod: "error",
         extractedAt: new Date().toISOString(),
-        error: errorMsg
+        error: errorMsg,
       };
     }
   }
@@ -498,15 +642,22 @@ export class UnifiedContentExtractor {
   /**
    * Try to get cached fulltext from Zotero's index (much faster than extraction)
    */
-  private async getZoteroCachedFulltext(attachment: any): Promise<ZoteroCachedFulltext | null> {
+  private async getZoteroCachedFulltext(
+    attachment: any,
+  ): Promise<ZoteroCachedFulltext | null> {
     try {
       const cached = await readZoteroFulltextCache(attachment);
       if (cached) {
-        ztoolkit.log(`[UnifiedContentExtractor] Using Zotero cached fulltext (${cached.content.length} chars)`);
+        ztoolkit.log(
+          `[UnifiedContentExtractor] Using Zotero cached fulltext (${cached.content.length} chars)`,
+        );
       }
       return cached;
     } catch (error) {
-      ztoolkit.log(`[UnifiedContentExtractor] Zotero fulltext cache not available: ${error}`, "warn");
+      ztoolkit.log(
+        `[UnifiedContentExtractor] Zotero fulltext cache not available: ${error}`,
+        "warn",
+      );
       return null;
     }
   }
@@ -514,7 +665,10 @@ export class UnifiedContentExtractor {
   /**
    * Extract text from PDF - first try Zotero cache, then fallback to PDFProcessor
    */
-  private async extractPDFText(filePath: string, attachment?: any): Promise<PDFTextResult> {
+  private async extractPDFText(
+    filePath: string,
+    attachment?: any,
+  ): Promise<PDFTextResult> {
     // First try Zotero's cached fulltext (much faster)
     if (attachment) {
       const cached = await this.getZoteroCachedFulltext(attachment);
@@ -531,7 +685,9 @@ export class UnifiedContentExtractor {
     // Fallback to PDFProcessor (slower, but works for new/unindexed PDFs)
     const processor = new PDFProcessor(ztoolkit);
     try {
-      ztoolkit.log(`[UnifiedContentExtractor] Fallback to PDFProcessor for: ${filePath}`);
+      ztoolkit.log(
+        `[UnifiedContentExtractor] Fallback to PDFProcessor for: ${filePath}`,
+      );
       const rawText = await processor.extractText(filePath);
       return {
         content: TextFormatter.formatPDFText(rawText),
@@ -539,8 +695,11 @@ export class UnifiedContentExtractor {
       };
     } catch (error) {
       const errorMsg = error instanceof Error ? error.message : String(error);
-      ztoolkit.log(`[UnifiedContentExtractor] PDF extraction failed: ${errorMsg}`, "warn");
-      if (errorMsg.includes('timed out')) {
+      ztoolkit.log(
+        `[UnifiedContentExtractor] PDF extraction failed: ${errorMsg}`,
+        "warn",
+      );
+      if (errorMsg.includes("timed out")) {
         return {
           content: `[PDF extraction timed out - file may be too large. Try indexing the PDF in Zotero first.]`,
           extractionMethod: "error",
@@ -557,12 +716,18 @@ export class UnifiedContentExtractor {
    */
   private async extractHTMLText(filePath: string): Promise<string> {
     try {
-      if (!filePath) return '';
-      
+      if (!filePath) return "";
+
       const MAX_HTML_CHARS = 2000000; // cap snapshot markup fed to the parser
       let htmlContent = await Zotero.File.getContentsAsync(filePath);
-      if (typeof htmlContent === 'string' && htmlContent.length > MAX_HTML_CHARS) {
-        ztoolkit.log(`[UnifiedContentExtractor] HTML file is ${htmlContent.length} chars, truncating to ${MAX_HTML_CHARS} before parsing`, 'warn');
+      if (
+        typeof htmlContent === "string" &&
+        htmlContent.length > MAX_HTML_CHARS
+      ) {
+        ztoolkit.log(
+          `[UnifiedContentExtractor] HTML file is ${htmlContent.length} chars, truncating to ${MAX_HTML_CHARS} before parsing`,
+          "warn",
+        );
         htmlContent = htmlContent.substring(0, MAX_HTML_CHARS);
       }
       const settings = MCPSettingsService.getEffectiveSettings();
@@ -570,11 +735,14 @@ export class UnifiedContentExtractor {
         preserveParagraphs: settings.preserveFormatting,
         preserveHeadings: settings.preserveHeadings,
         preserveLists: settings.preserveLists,
-        preserveEmphasis: settings.preserveEmphasis
+        preserveEmphasis: settings.preserveEmphasis,
       });
     } catch (error) {
-      ztoolkit.log(`[UnifiedContentExtractor] Error reading HTML file ${filePath}: ${error}`, "error");
-      return '';
+      ztoolkit.log(
+        `[UnifiedContentExtractor] Error reading HTML file ${filePath}: ${error}`,
+        "error",
+      );
+      return "";
     }
   }
 
@@ -583,12 +751,15 @@ export class UnifiedContentExtractor {
    */
   private async extractPlainText(filePath: string): Promise<string> {
     try {
-      if (!filePath) return '';
-      
+      if (!filePath) return "";
+
       return await Zotero.File.getContentsAsync(filePath);
     } catch (error) {
-      ztoolkit.log(`[UnifiedContentExtractor] Error reading text file ${filePath}: ${error}`, "error");
-      return '';
+      ztoolkit.log(
+        `[UnifiedContentExtractor] Error reading text file ${filePath}: ${error}`,
+        "error",
+      );
+      return "";
     }
   }
 
@@ -597,22 +768,22 @@ export class UnifiedContentExtractor {
    */
   private isPDF(attachment: any, contentType: string): boolean {
     // Check MIME type
-    if (contentType && contentType.includes('pdf')) {
+    if (contentType && contentType.includes("pdf")) {
       return true;
     }
-    
+
     // Check file extension
-    const filename = attachment.attachmentFilename || '';
-    if (filename.toLowerCase().endsWith('.pdf')) {
+    const filename = attachment.attachmentFilename || "";
+    if (filename.toLowerCase().endsWith(".pdf")) {
       return true;
     }
-    
+
     // Check path extension
-    const path = attachment.getFilePath() || '';
-    if (path.toLowerCase().endsWith('.pdf')) {
+    const path = attachment.getFilePath() || "";
+    if (path.toLowerCase().endsWith(".pdf")) {
       return true;
     }
-    
+
     return false;
   }
 
@@ -620,28 +791,36 @@ export class UnifiedContentExtractor {
    * Check if attachment is HTML
    */
   private isHTML(contentType: string): boolean {
-    return !!(contentType && (contentType.includes('html') || contentType.includes('xml')));
+    return !!(
+      contentType &&
+      (contentType.includes("html") || contentType.includes("xml"))
+    );
   }
 
   /**
    * Check if attachment is plain text
    */
   private isText(contentType: string): boolean {
-    return !!(contentType && contentType.includes('text') && !contentType.includes('html'));
+    return !!(
+      contentType &&
+      contentType.includes("text") &&
+      !contentType.includes("html")
+    );
   }
 
   /**
    * Categorize attachment type
    */
   private categorizeAttachmentType(contentType: string): string {
-    if (!contentType) return 'unknown';
-    
-    if (contentType.includes('pdf')) return 'pdf';
-    if (contentType.includes('html')) return 'html';
-    if (contentType.includes('text')) return 'text';
-    if (contentType.includes('word') || contentType.includes('document')) return 'document';
-    
-    return 'other';
+    if (!contentType) return "unknown";
+
+    if (contentType.includes("pdf")) return "pdf";
+    if (contentType.includes("html")) return "html";
+    if (contentType.includes("text")) return "text";
+    if (contentType.includes("word") || contentType.includes("document"))
+      return "document";
+
+    return "other";
   }
 
   /**
@@ -656,7 +835,9 @@ export class UnifiedContentExtractor {
 
     if (result.content.attachments) {
       for (const att of result.content.attachments) {
-        textParts.push(`ATTACHMENT (${att.filename || att.type}):\n${att.content}\n`);
+        textParts.push(
+          `ATTACHMENT (${att.filename || att.type}):\n${att.content}\n`,
+        );
       }
     }
 
@@ -670,7 +851,7 @@ export class UnifiedContentExtractor {
       textParts.push(`WEBPAGE:\n${result.content.webpage.content}\n`);
     }
 
-    return textParts.join('\n---\n\n');
+    return textParts.join("\n---\n\n");
   }
 
   /**
@@ -678,40 +859,42 @@ export class UnifiedContentExtractor {
    */
   private getModeConfiguration(mode: string): any {
     const presets = MCPSettingsService.getEffectiveSettings();
-    
+
     // Mode-specific configurations based on SmartAnnotationExtractor patterns
     const modeConfigs = {
-      'minimal': {
+      minimal: {
         maxContentLength: 500,
         maxAttachments: 2,
         maxNotes: 3,
         includeWebpage: false,
-        enableCompression: true
+        enableCompression: true,
       },
-      'preview': {
+      preview: {
         maxContentLength: 1500,
         maxAttachments: 5,
         maxNotes: 8,
         includeWebpage: false,
-        enableCompression: true
+        enableCompression: true,
       },
-      'standard': {
+      standard: {
         maxContentLength: 3000,
         maxAttachments: 10,
         maxNotes: 15,
         includeWebpage: true,
-        enableCompression: true
+        enableCompression: true,
       },
-      'complete': {
+      complete: {
         maxContentLength: -1, // No limit
-        maxAttachments: -1,   // No limit
-        maxNotes: -1,         // No limit
+        maxAttachments: -1, // No limit
+        maxNotes: -1, // No limit
         includeWebpage: true,
-        enableCompression: false
-      }
+        enableCompression: false,
+      },
     };
 
-    return modeConfigs[mode as keyof typeof modeConfigs] || modeConfigs['standard'];
+    return (
+      modeConfigs[mode as keyof typeof modeConfigs] || modeConfigs["standard"]
+    );
   }
 
   /**
@@ -725,23 +908,23 @@ export class UnifiedContentExtractor {
     // Try to cut at sentence boundaries
     const truncated = content.substring(0, maxLength);
     const lastSentence = Math.max(
-      truncated.lastIndexOf('.'),
-      truncated.lastIndexOf('!'),
-      truncated.lastIndexOf('?')
+      truncated.lastIndexOf("."),
+      truncated.lastIndexOf("!"),
+      truncated.lastIndexOf("?"),
     );
-    
+
     // If we found a sentence boundary in the last 30% of the text, use it
     if (lastSentence > maxLength * 0.7) {
       return truncated.substring(0, lastSentence + 1);
     }
-    
+
     // Otherwise, try to cut at word boundary
-    const lastSpace = truncated.lastIndexOf(' ');
+    const lastSpace = truncated.lastIndexOf(" ");
     if (lastSpace > maxLength * 0.8) {
-      return truncated.substring(0, lastSpace) + '...';
+      return truncated.substring(0, lastSpace) + "...";
     }
-    
+
     // Fallback: hard truncate
-    return truncated + '...';
+    return truncated + "...";
   }
 }

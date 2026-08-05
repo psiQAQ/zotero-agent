@@ -5,6 +5,7 @@
 **Goal:** 文献下载 + 元数据建立全部进 MCP：`manage_pdf_resolvers`、`extract_identifier_from_pdf`、`find_doi`、`enrich_item_metadata`（+ 低优先 `normalize_fields`）。
 
 **关键前提（12 库源码调研落定）:**
+
 - **下载 = 写 pref**：Sci-Hub 类插件本质是往 `extensions.zotero.findPDFs.resolvers` 注册一条 resolver，真正下载靠 `Zotero.Attachments.addAvailablePDF`（我们 `find_missing_pdfs` 已在用）。**pdferret `resolverManager.ts` 是标准答案**。
 - **元数据合并**：metadata-hunter 的字段级合并规则 + doi-fix 的标题相似度 + ZotMeta 的全文挖标识符，全部纯 `Zotero.HTTP`/`Translate`/`Fulltext`，无 Node/Python 依赖，可进程内 JS 1:1 移植。
 
@@ -25,6 +26,7 @@
 **Files:** Create `src/modules/pdfResolvers.ts`、`test/pdfResolvers.test.cjs`（注册进 `scripts/unit-test.mjs`）
 
 调研落定的关键设计（**与三个参考插件区别的正确落点**）：
+
 - resolver JSON：`{name, method:"GET", url:"https://.../{doi}", mode:"html", selector, attribute, automatic, mcpManaged:true}`
 - **灰色源写 `automatic:false`**（只在手动 Find Available PDF 时用，绝不在 connector 自动流程静默访问）——`automatic` 省略=true，故必须**显式 false**
 - **merge = `[...mine, ...external]`**：读现有 pref→`JSON.parse`（防非数组）→剔除带 `mcpManaged:true` 的（external 保留）→自己的全量重建→合并写回。身份只认 `name+url`，**不把 automatic 算进身份**（scipdf 的重复 bug 根因）
@@ -34,43 +36,105 @@
 /** PDF resolver management — writes extensions.zotero.findPDFs.resolvers; download itself is Zotero-native (addAvailablePDF). Pure functions, no Zotero imports. */
 
 export interface Resolver {
-  name: string; method: "GET"; url: string; mode: "html" | "json";
-  selector: string; attribute?: string; automatic: boolean; mcpManaged: true;
+  name: string;
+  method: "GET";
+  url: string;
+  mode: "html" | "json";
+  selector: string;
+  attribute?: string;
+  automatic: boolean;
+  mcpManaged: true;
 }
 
 const SCIHUB_SELECTOR = '#pdf, embed[src*=".pdf"], iframe[src*=".pdf"]';
 
 /** Built-in grey-source templates. automatic defaults to false (manual-only). */
 export const RESOLVER_PRESETS: Record<string, Omit<Resolver, "automatic">> = {
-  "scihub-se": { name: "Sci-Hub", method: "GET", url: "https://sci-hub.se/{doi}", mode: "html", selector: SCIHUB_SELECTOR, attribute: "src", mcpManaged: true },
-  "scihub-st": { name: "Sci-Hub", method: "GET", url: "https://sci-hub.st/{doi}", mode: "html", selector: SCIHUB_SELECTOR, attribute: "src", mcpManaged: true },
-  "scihub-ru": { name: "Sci-Hub", method: "GET", url: "https://sci-hub.ru/{doi}", mode: "html", selector: SCIHUB_SELECTOR, attribute: "src", mcpManaged: true },
-  "annas-scidb": { name: "Anna's Archive SciDB", method: "GET", url: "https://annas-archive.gl/scidb/{doi}/", mode: "html", selector: 'a[href$=".pdf"]', attribute: "href", mcpManaged: true },
+  "scihub-se": {
+    name: "Sci-Hub",
+    method: "GET",
+    url: "https://sci-hub.se/{doi}",
+    mode: "html",
+    selector: SCIHUB_SELECTOR,
+    attribute: "src",
+    mcpManaged: true,
+  },
+  "scihub-st": {
+    name: "Sci-Hub",
+    method: "GET",
+    url: "https://sci-hub.st/{doi}",
+    mode: "html",
+    selector: SCIHUB_SELECTOR,
+    attribute: "src",
+    mcpManaged: true,
+  },
+  "scihub-ru": {
+    name: "Sci-Hub",
+    method: "GET",
+    url: "https://sci-hub.ru/{doi}",
+    mode: "html",
+    selector: SCIHUB_SELECTOR,
+    attribute: "src",
+    mcpManaged: true,
+  },
+  "annas-scidb": {
+    name: "Anna's Archive SciDB",
+    method: "GET",
+    url: "https://annas-archive.gl/scidb/{doi}/",
+    mode: "html",
+    selector: 'a[href$=".pdf"]',
+    attribute: "href",
+    mcpManaged: true,
+  },
 };
 
 /** Parse the pref value defensively (string→array; single object→[obj]; junk→[]). */
 export function parseResolvers(raw: unknown): any[] {
   if (Array.isArray(raw)) return raw;
   if (typeof raw !== "string" || !raw.trim()) return [];
-  try { const p = JSON.parse(raw); return Array.isArray(p) ? p : p ? [p] : []; } catch { return []; }
+  try {
+    const p = JSON.parse(raw);
+    return Array.isArray(p) ? p : p ? [p] : [];
+  } catch {
+    return [];
+  }
 }
 
 /** Merge our managed resolvers with foreign ones — never touch external, dedupe ours by name+url. */
 export function mergeResolvers(existing: any[], mine: Resolver[]): any[] {
   const external = existing.filter((r) => !r?.mcpManaged);
   const seen = new Set<string>();
-  const deduped = mine.filter((r) => { const k = r.name + "\n" + r.url; if (seen.has(k)) return false; seen.add(k); return true; });
+  const deduped = mine.filter((r) => {
+    const k = r.name + "\n" + r.url;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
   return [...deduped, ...external];
 }
 
 /** Build a resolver from a preset key or a full custom config; automatic defaults false. */
-export function buildResolver(cfg: Partial<Resolver> & { preset?: string; automatic?: boolean }): Resolver {
+export function buildResolver(
+  cfg: Partial<Resolver> & { preset?: string; automatic?: boolean },
+): Resolver {
   const base = cfg.preset ? RESOLVER_PRESETS[cfg.preset] : null;
-  if (cfg.preset && !base) throw new Error(`Unknown preset: ${cfg.preset}. Known: ${Object.keys(RESOLVER_PRESETS).join(", ")}`);
-  const merged: any = { method: "GET", mode: "html", attribute: "src", ...base, ...cfg, mcpManaged: true };
+  if (cfg.preset && !base)
+    throw new Error(
+      `Unknown preset: ${cfg.preset}. Known: ${Object.keys(RESOLVER_PRESETS).join(", ")}`,
+    );
+  const merged: any = {
+    method: "GET",
+    mode: "html",
+    attribute: "src",
+    ...base,
+    ...cfg,
+    mcpManaged: true,
+  };
   delete merged.preset;
-  if (!merged.name || !merged.url || !merged.selector) throw new Error("resolver requires name, url, selector");
-  if (!merged.url.includes("{doi}")) throw new Error("url must contain {doi} placeholder");
+  if (!merged.name || !merged.url || !merged.selector)
+    throw new Error("resolver requires name, url, selector");
+  if (!merged.url.includes("{doi}"))
+    throw new Error("url must contain {doi} placeholder");
   merged.automatic = cfg.automatic === true; // grey sources default OFF
   return merged as Resolver;
 }
@@ -105,17 +169,31 @@ ZotMeta 的两条正则 + **补掉其短板**（多 DOI 取第一个不可靠→
 ```ts
 /** Extract DOI / arXiv id from PDF fulltext. Pure — caller supplies the text. */
 const DOI_RE = /\b10\.\d{4,9}\/[-._;()/:A-Z0-9]+/gi;
-const ARXIV_RE = /\b(?:arxiv\s*(?:id)?\s*[:：]\s*)?((?:[a-z-]+(?:\.[A-Z]{2})?\/\d{7}|\d{4}\.\d{4,5})(?:v\d+)?)\b/i;
+const ARXIV_RE =
+  /\b(?:arxiv\s*(?:id)?\s*[:：]\s*)?((?:[a-z-]+(?:\.[A-Z]{2})?\/\d{7}|\d{4}\.\d{4,5})(?:v\d+)?)\b/i;
 
-function cleanDoi(d: string): string { return d.replace(/[.,;:)]+$/, ""); }
+function cleanDoi(d: string): string {
+  return d.replace(/[.,;:)]+$/, "");
+}
 
-export function extractIdentifiers(text: string): { doi: string | null; arxiv: string | null } {
+export function extractIdentifiers(text: string): {
+  doi: string | null;
+  arxiv: string | null;
+} {
   const t = String(text || "");
   // DOI: frequency vote — the true DOI recurs (header/footer); the first hit is often a reference-list DOI.
   const counts = new Map<string, number>();
-  for (const m of t.matchAll(DOI_RE)) { const d = cleanDoi(m[0]); counts.set(d, (counts.get(d) ?? 0) + 1); }
-  let doi: string | null = null, best = 0;
-  for (const [d, c] of counts) if (c > best) { best = c; doi = d; }
+  for (const m of t.matchAll(DOI_RE)) {
+    const d = cleanDoi(m[0]);
+    counts.set(d, (counts.get(d) ?? 0) + 1);
+  }
+  let doi: string | null = null,
+    best = 0;
+  for (const [d, c] of counts)
+    if (c > best) {
+      best = c;
+      doi = d;
+    }
   const am = t.match(ARXIV_RE);
   return { doi, arxiv: am ? am[1] : null };
 }
@@ -198,26 +276,53 @@ export function titleSimilarity(t1: string, t2: string): number {
 ```ts
 /** Field-level merge for enriching an EXISTING item from a canonical record. Pure — operates on plain snapshots. */
 
-export const FILL_MISSING_FIELDS = ["publicationTitle","proceedingsTitle","conferenceName","publisher","place","volume","issue","pages","ISSN","ISBN","language","url","series","seriesTitle","seriesNumber"];
+export const FILL_MISSING_FIELDS = [
+  "publicationTitle",
+  "proceedingsTitle",
+  "conferenceName",
+  "publisher",
+  "place",
+  "volume",
+  "issue",
+  "pages",
+  "ISSN",
+  "ISBN",
+  "language",
+  "url",
+  "series",
+  "seriesTitle",
+  "seriesNumber",
+];
 
 /** Rebuild abstract from OpenAlex abstract_inverted_index {word: [positions]}. */
-export function reconstructAbstract(inv: Record<string, number[]> | null | undefined): string | null {
+export function reconstructAbstract(
+  inv: Record<string, number[]> | null | undefined,
+): string | null {
   if (!inv) return null;
   const words: string[] = [];
   for (const [w, ps] of Object.entries(inv)) for (const p of ps) words[p] = w;
-  const s = words.filter((x) => x != null).join(" ").trim();
+  const s = words
+    .filter((x) => x != null)
+    .join(" ")
+    .trim();
   return s || null;
 }
 
 /** metadata-hunter rule: replace abstract only if empty OR (<200 chars AND incoming is longer). */
-export function shouldReplaceAbstract(existing: string, incoming: string): boolean {
+export function shouldReplaceAbstract(
+  existing: string,
+  incoming: string,
+): boolean {
   if (!incoming) return false;
   if (!existing) return true;
   return existing.length < 200 && incoming.length > existing.length;
 }
 
 /** metadata-hunter rule: replace creators only if incoming strictly longer AND ≥1 shared surname (or existing <2). */
-export function shouldReplaceCreators(existing: any[], incoming: any[]): boolean {
+export function shouldReplaceCreators(
+  existing: any[],
+  incoming: any[],
+): boolean {
   if (!incoming?.length) return false;
   if ((existing?.length ?? 0) < 2) return true;
   if (incoming.length <= existing.length) return false;
@@ -234,11 +339,20 @@ export function shouldUpdateDate(existing: string, incoming: string): boolean {
 }
 
 /** Compute the field-level patch (does NOT mutate; caller applies via setField after isValidForType). */
-export function computeEnrichPatch(existing: Record<string, any>, incoming: Record<string, any>): Record<string, any> {
+export function computeEnrichPatch(
+  existing: Record<string, any>,
+  incoming: Record<string, any>,
+): Record<string, any> {
   const patch: Record<string, any> = {};
-  for (const f of FILL_MISSING_FIELDS) if (!existing[f] && incoming[f]) patch[f] = incoming[f];
-  if (incoming.abstractNote && shouldReplaceAbstract(existing.abstractNote || "", incoming.abstractNote)) patch.abstractNote = incoming.abstractNote;
-  if (incoming.date && shouldUpdateDate(existing.date || "", incoming.date)) patch.date = incoming.date;
+  for (const f of FILL_MISSING_FIELDS)
+    if (!existing[f] && incoming[f]) patch[f] = incoming[f];
+  if (
+    incoming.abstractNote &&
+    shouldReplaceAbstract(existing.abstractNote || "", incoming.abstractNote)
+  )
+    patch.abstractNote = incoming.abstractNote;
+  if (incoming.date && shouldUpdateDate(existing.date || "", incoming.date))
+    patch.date = incoming.date;
   return patch;
 }
 ```
@@ -279,6 +393,7 @@ format-metadata 里**只值得抄纯字符串算法**：化学式上下标、版
 3. **批 3（反查）**：C1→C2。
 4. **批 4（元数据补全，最大缺口）**：D1→D2。
 5. **批 5（低优先）**：E1；预印本升级、sentence case 视需要。
+
 - 每批：tsc + 本机单测全绿 + build。**连接恢复后**：`deploy-live.mjs` 部署 + task 21 探测验证 API + `ZoteroMCPSelfTest.run('protocol')` 全量回归 + 版本 bump。
 - 工具数 38 → 约 44（+manage_pdf_resolvers/extract_identifier_from_pdf/find_doi/enrich_item_metadata/normalize_fields，预印本升级可选）。
 

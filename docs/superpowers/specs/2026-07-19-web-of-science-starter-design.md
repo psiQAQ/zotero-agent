@@ -42,23 +42,23 @@
 
 工具名：`search_web_of_science`
 
-| 参数 | 类型 | 默认值 | 约束与作用 |
-| --- | --- | --- | --- |
-| `query` | `string` | 无 | 必填；WoS 高级检索式，如 `TS=("graph neural network") AND PY=(2020-2026)` |
-| `database` | `string` | preference `WOS` | 官方数据库枚举 |
-| `maxResults` | `integer` | `50` | 1–1000，且受 preference 与 plan 安全上限共同约束 |
-| `sort` | `string` | `relevance` | `relevance`、`publication_date_desc`、`times_cited_desc` |
-| `detail` | `string` | `full` | `full` 或 `short` |
+| 参数         | 类型      | 默认值           | 约束与作用                                                                |
+| ------------ | --------- | ---------------- | ------------------------------------------------------------------------- |
+| `query`      | `string`  | 无               | 必填；WoS 高级检索式，如 `TS=("graph neural network") AND PY=(2020-2026)` |
+| `database`   | `string`  | preference `WOS` | 官方数据库枚举                                                            |
+| `maxResults` | `integer` | `50`             | 1–1000，且受 preference 与 plan 安全上限共同约束                          |
+| `sort`       | `string`  | `relevance`      | `relevance`、`publication_date_desc`、`times_cited_desc`                  |
+| `detail`     | `string`  | `full`           | `full` 或 `short`                                                         |
 
 工具为只读、幂等、会访问 Clarivate 外部服务。描述须说明每 50 条至多需要一个 API 请求，并建议把 DOI、PMID 或 ISBN 交给 `import_by_identifier`。
 
 ## plan 与请求保护
 
-| `wos.plan` | 官方速率 | 官方日额度 | times-cited | 插件请求间隔 | 插件单次安全上限 |
-| --- | ---: | ---: | --- | ---: | ---: |
-| `trial` | 1/s | 50 | 不返回 | 1100 ms | 50 records |
-| `institutional-member` | 5/s | 5,000 | 返回 | 220 ms | 500 records |
-| `institutional-integration` | 5/s | 20,000 | 返回 | 220 ms | 1,000 records |
+| `wos.plan`                  | 官方速率 | 官方日额度 | times-cited | 插件请求间隔 | 插件单次安全上限 |
+| --------------------------- | -------: | ---------: | ----------- | -----------: | ---------------: |
+| `trial`                     |      1/s |         50 | 不返回      |      1100 ms |       50 records |
+| `institutional-member`      |      5/s |      5,000 | 返回        |       220 ms |      500 records |
+| `institutional-integration` |      5/s |     20,000 | 返回        |       220 ms |    1,000 records |
 
 插件单次安全上限是本项目的保护策略，不是 Clarivate 额外公布的限制。有效结果上限为：
 
@@ -129,16 +129,16 @@ interface WosSearchResult {
 
 ## 偏好设置
 
-| Preference | 默认值 | UI | 说明 |
-| --- | --- | --- | --- |
-| `wos.enabled` | `false` | checkbox | 关闭时从 `tools/list` 隐藏工具 |
-| `wos.apiKey` | `""` | password | 用户自己的 Key |
-| `wos.plan` | `"trial"` | select | 用户声明实际订阅 plan |
-| `wos.database` | `"WOS"` | select | 默认数据库 |
-| `wos.maxRecords` | `100` | number，1–1000 | 用户上限，仍受 plan 安全上限约束 |
-| `wos.timeoutSeconds` | `30` | number，5–600 | 每个请求超时 |
-| `wos.usageDateUtc` | `""` | hidden | 本地计数日期 |
-| `wos.requestsToday` | `0` | hidden | 本地当日请求计数 |
+| Preference           | 默认值    | UI             | 说明                             |
+| -------------------- | --------- | -------------- | -------------------------------- |
+| `wos.enabled`        | `false`   | checkbox       | 关闭时从 `tools/list` 隐藏工具   |
+| `wos.apiKey`         | `""`      | password       | 用户自己的 Key                   |
+| `wos.plan`           | `"trial"` | select         | 用户声明实际订阅 plan            |
+| `wos.database`       | `"WOS"`   | select         | 默认数据库                       |
+| `wos.maxRecords`     | `100`     | number，1–1000 | 用户上限，仍受 plan 安全上限约束 |
+| `wos.timeoutSeconds` | `30`      | number，5–600  | 每个请求超时                     |
+| `wos.usageDateUtc`   | `""`      | hidden         | 本地计数日期                     |
+| `wos.requestsToday`  | `0`       | hidden         | 本地当日请求计数                 |
 
 Base URL、Header 名、API 版本和日额度不允许用户自行填写。测试连接执行一次 `PY=2020`、`limit=1`、`detail=short` 的最小查询；它允许在工具开关关闭时运行，以便先验证配置。
 
@@ -148,17 +148,17 @@ Base URL、Header 名、API 版本和日额度不允许用户自行填写。测�
 
 ## 错误与安全
 
-| 情况 | 对外行为 |
-| --- | --- |
-| 未填 API Key | `Web of Science API Key is not configured` |
-| 空 query | `query is required` |
+| 情况           | 对外行为                                           |
+| -------------- | -------------------------------------------------- |
+| 未填 API Key   | `Web of Science API Key is not configured`         |
+| 空 query       | `query is required`                                |
 | 本地日额度用尽 | 报告 plan 和本地计数，要求等待 UTC 次日或核对 plan |
-| HTTP 400 | 查询被拒绝 |
-| HTTP 401 | Key 缺失或无效 |
-| HTTP 403 | 当前订阅不允许该请求 |
-| HTTP 429 | 速率或远端额度已超出，不自动重试 |
-| HTTP 5xx | 服务暂时不可用 |
-| 网络/超时 | 请求失败或超时 |
+| HTTP 400       | 查询被拒绝                                         |
+| HTTP 401       | Key 缺失或无效                                     |
+| HTTP 403       | 当前订阅不允许该请求                               |
+| HTTP 429       | 速率或远端额度已超出，不自动重试                   |
+| HTTP 5xx       | 服务暂时不可用                                     |
+| 网络/超时      | 请求失败或超时                                     |
 
 错误映射只依据 HTTP status，不回传异常对象、URL、Header 或 response dump。日志不得记录 Key。
 

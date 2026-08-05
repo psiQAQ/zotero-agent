@@ -4,7 +4,7 @@ const { extractIdentifiers } = require("../.tmp-test/pdfIdentifier.js");
 
 test("extracts DOI and arXiv from mixed text (ZotMeta case)", () => {
   const r = extractIdentifiers(
-    "arXiv:2209.14577v1 [stat.ML]\nDOI: 10.1108/03321640510615607."
+    "arXiv:2209.14577v1 [stat.ML]\nDOI: 10.1108/03321640510615607.",
   );
   assert.equal(r.arxiv, "2209.14577v1");
   assert.equal(r.doi, "10.1108/03321640510615607"); // trailing dot stripped

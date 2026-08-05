@@ -15,6 +15,7 @@
 ### Task 1: preprint 判定纯函数 + 单测
 
 **Files:**
+
 - Create: `src/modules/preprintService.ts`
 - Test: `test/preprintService.test.cjs`
 
@@ -26,13 +27,35 @@ const assert = require("node:assert");
 const { isPreprintCandidate, extractArxivId } = require(/* 按现有约定 */);
 
 // itemType 为 preprint 的直接命中
-assert.strictEqual(isPreprintCandidate({ itemType: "preprint", url: "", extra: "", DOI: "" }), true);
+assert.strictEqual(
+  isPreprintCandidate({ itemType: "preprint", url: "", extra: "", DOI: "" }),
+  true,
+);
 // journalArticle 但 DOI 是 arXiv 形态（10.48550/arXiv.xxxx）也命中
-assert.strictEqual(isPreprintCandidate({ itemType: "journalArticle", url: "", extra: "", DOI: "10.48550/arXiv.2401.00001" }), true);
+assert.strictEqual(
+  isPreprintCandidate({
+    itemType: "journalArticle",
+    url: "",
+    extra: "",
+    DOI: "10.48550/arXiv.2401.00001",
+  }),
+  true,
+);
 // 正常期刊文章不命中
-assert.strictEqual(isPreprintCandidate({ itemType: "journalArticle", url: "", extra: "", DOI: "10.1145/3313831" }), false);
+assert.strictEqual(
+  isPreprintCandidate({
+    itemType: "journalArticle",
+    url: "",
+    extra: "",
+    DOI: "10.1145/3313831",
+  }),
+  false,
+);
 
-assert.strictEqual(extractArxivId("https://arxiv.org/abs/2401.00001v2"), "2401.00001");
+assert.strictEqual(
+  extractArxivId("https://arxiv.org/abs/2401.00001v2"),
+  "2401.00001",
+);
 assert.strictEqual(extractArxivId("arXiv:2401.00001"), "2401.00001");
 assert.strictEqual(extractArxivId("10.48550/arXiv.2401.00001"), "2401.00001");
 assert.strictEqual(extractArxivId("https://example.com"), null);
@@ -47,7 +70,12 @@ Run: `npm run test:unit` → Expected: FAIL（模块不存在）
 
 ```ts
 // src/modules/preprintService.ts
-export interface ItemFacts { itemType: string; url: string; extra: string; DOI: string; }
+export interface ItemFacts {
+  itemType: string;
+  url: string;
+  extra: string;
+  DOI: string;
+}
 
 const ARXIV_PATTERNS = [
   /arxiv\.org\/(?:abs|pdf)\/(\d{4}\.\d{4,5})(?:v\d+)?/i,
@@ -65,7 +93,11 @@ export function extractArxivId(s: string): string | null {
 
 export function isPreprintCandidate(f: ItemFacts): boolean {
   if (f.itemType === "preprint") return true;
-  return !!(extractArxivId(f.DOI) || extractArxivId(f.url) || extractArxivId(f.extra));
+  return !!(
+    extractArxivId(f.DOI) ||
+    extractArxivId(f.url) ||
+    extractArxivId(f.extra)
+  );
 }
 ```
 
@@ -83,6 +115,7 @@ git commit -m "feat: preprint candidate detection (pure functions + tests)"
 ### Task 2: OpenAlex 正式版查询
 
 **Files:**
+
 - Modify: `src/modules/preprintService.ts`
 
 - [x] **Step 1: 实现 findPublishedVersion**（按侦察结果走标题搜索路线：`findPublishedVersion(title, arxivId)` + 纯函数 `pickPublishedVersion(results, title)` 以 fixture 单测覆盖判据）
@@ -90,19 +123,36 @@ git commit -m "feat: preprint candidate detection (pure functions + tests)"
 OpenAlex 对 arXiv 收录有两条路：按 arXiv DOI 查 work，其 `primary_location.version` 若为 `submittedVersion`，看 `locations[]` 里有没有 `version:"publishedVersion"` 的来源；或者用 work 的 `ids.doi` 与 `related_works`。**实现前先用 2 个真实 arXiv id 手测 API 响应确定字段路径**（curl 或 fetch 均可），把确认的 JSON 路径写成注释。
 
 ```ts
-export interface PublishedVersion { doi: string; venue: string; year: string; openalexId: string; }
+export interface PublishedVersion {
+  doi: string;
+  venue: string;
+  year: string;
+  openalexId: string;
+}
 
-export async function findPublishedVersion(arxivId: string): Promise<PublishedVersion | null> {
+export async function findPublishedVersion(
+  arxivId: string,
+): Promise<PublishedVersion | null> {
   const url = `https://api.openalex.org/works/https://doi.org/10.48550/arXiv.${encodeURIComponent(arxivId)}`;
-  const resp = await fetch(url, { headers: { "User-Agent": "zotero-agent (mailto:noreply@example.com)" } });
+  const resp = await fetch(url, {
+    headers: { "User-Agent": "zotero-agent (mailto:noreply@example.com)" },
+  });
   if (!resp.ok) return null;
   const work = await resp.json();
   // 字段路径以手测为准：寻找 publishedVersion location 或 work.doi ≠ arXiv DOI 的情形
-  const pub = (work.locations || []).find((l: any) => l.version === "publishedVersion" && l.source?.type === "journal");
+  const pub = (work.locations || []).find(
+    (l: any) =>
+      l.version === "publishedVersion" && l.source?.type === "journal",
+  );
   if (!pub) return null;
   const doi = String(work.doi || "").replace(/^https:\/\/doi\.org\//i, "");
   if (!doi || /10\.48550\/arxiv/i.test(doi)) return null;
-  return { doi, venue: pub.source?.display_name || "", year: String(work.publication_year || ""), openalexId: work.id };
+  return {
+    doi,
+    venue: pub.source?.display_name || "",
+    year: String(work.publication_year || ""),
+    openalexId: work.id,
+  };
 }
 ```
 
@@ -140,6 +190,7 @@ git commit -m "feat: OpenAlex published-version lookup for arXiv preprints"
 ### Task 3: `upgrade_preprints` 工具
 
 **Files:**
+
 - Modify: `src/modules/streamableMCPServer.ts`（tools 数组 + case handler）
 
 - [x] **Step 1: 工具 schema**
@@ -202,6 +253,7 @@ git commit -m "feat: upgrade_preprints tool (OpenAlex published-version upgrade,
 ### Task 4: `find_doi` 增加 repair 模式
 
 **Files:**
+
 - Modify: `src/modules/streamableMCPServer.ts`（`case 'find_doi'` handler，1827 行附近；schema 加 `mode` 参数）
 
 - [x] **Step 1: schema 加参数**
@@ -215,12 +267,21 @@ mode: { type: 'string', enum: ['find', 'repair'], description: "find (default): 
 - [x] **Step 2: repair 分支实现**（按侦察结果改用 Handle System API `GET doi.org/api/handles/<doi>`：200+responseCode 1=活；404+responseCode 100=死；其余 unknown 不下结论。repair 跳过 OpenURL tier 且候选过滤掉死 DOI 自身，防自匹配）
 
 ```ts
-if (args?.mode === 'repair') {
-  const doi = String(itemFD.getField('DOI') || '').trim();
-  if (!doi) { result = { needsDoi: true, hint: 'Item has no DOI — use mode:"find".' }; break; }
-  const resp = await fetch(`https://doi.org/${encodeURIComponent(doi)}`, { method: 'HEAD', redirect: 'manual' });
+if (args?.mode === "repair") {
+  const doi = String(itemFD.getField("DOI") || "").trim();
+  if (!doi) {
+    result = { needsDoi: true, hint: 'Item has no DOI — use mode:"find".' };
+    break;
+  }
+  const resp = await fetch(`https://doi.org/${encodeURIComponent(doi)}`, {
+    method: "HEAD",
+    redirect: "manual",
+  });
   const alive = resp.status >= 300 && resp.status < 400; // doi.org 活 DOI 返回重定向
-  if (alive) { result = { doi, alive: true }; break; }
+  if (alive) {
+    result = { doi, alive: true };
+    break;
+  }
   // 死 DOI → 复用本 case 既有的 CrossRef 标题反查逻辑（≥0.86 相似度）拿候选
   // dry-run: {doi, alive:false, candidate, confirmHint}; confirm:true: extra 追加 previous_doi 后替换 + 回读
 }
@@ -244,13 +305,24 @@ git commit -m "feat: find_doi repair mode (validate dead DOIs, propose replaceme
 ### Task 5: selfTest + 文档收尾
 
 **Files:**
+
 - Modify: `src/modules/selfTest.ts`、`README.md`、`CLAUDE.md`（工具数）
 
 - [x] **Step 1: 两个 selfTest 场景（都走 dry-run，不依赖网络成功——网络失败时接受结构化 unreachable）**（代码已写入 selfTest.ts，真机执行留给集成阶段）
 
 ```ts
-await t.scenario("upgrade_preprints dry-run returns patch preview", async () => { /* 空集合 scope → checked:0, dryRun:true */ });
-await t.scenario("find_doi repair mode reports alive/dead structurally", async () => { /* 有 DOI 的条目 → {alive} 或 unreachable 结构 */ });
+await t.scenario(
+  "upgrade_preprints dry-run returns patch preview",
+  async () => {
+    /* 空集合 scope → checked:0, dryRun:true */
+  },
+);
+await t.scenario(
+  "find_doi repair mode reports alive/dead structurally",
+  async () => {
+    /* 有 DOI 的条目 → {alive} 或 unreachable 结构 */
+  },
+);
 ```
 
 - [ ] **Step 2: 全量回归**（跳过——部署与真机回归留给集成阶段，见留验清单）

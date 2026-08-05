@@ -10,7 +10,9 @@ import { resolve } from "node:path";
 
 const XPI = process.argv[2]
   ? resolve(process.argv[2])
-  : fileURLToPath(new URL("../.scaffold/build/zotero-agent.xpi", import.meta.url));
+  : fileURLToPath(
+      new URL("../.scaffold/build/zotero-agent.xpi", import.meta.url),
+    );
 if (!existsSync(XPI)) throw new Error(`XPI not found: ${XPI}`);
 
 const claudeJson = `${process.env.USERPROFILE || process.env.HOME}/.claude.json`;
@@ -18,7 +20,8 @@ const cfg = JSON.parse(readFileSync(claudeJson, "utf8"));
 function findZotero(o) {
   if (!o || typeof o !== "object") return null;
   for (const [k, v] of Object.entries(o)) {
-    if (/^zotero(-mcp|-dev)?$/.test(k) && v?.url && v?.headers?.Authorization) return v;
+    if (/^zotero(-mcp|-dev)?$/.test(k) && v?.url && v?.headers?.Authorization)
+      return v;
     const hit = findZotero(v);
     if (hit) return hit;
   }
@@ -30,12 +33,21 @@ if (!z) throw new Error(`zotero MCP config not found in ${claudeJson}`);
 async function callTool(name, args) {
   const resp = await fetch(z.url, {
     method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: z.headers.Authorization },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }),
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: z.headers.Authorization,
+    },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: { name, arguments: args },
+    }),
   });
   const json = await resp.json();
   const text = json?.result?.content?.[0]?.text ?? JSON.stringify(json);
-  if (json?.result?.isError) throw new Error(`${name} failed: ${text.slice(0, 300)}`);
+  if (json?.result?.isError)
+    throw new Error(`${name} failed: ${text.slice(0, 300)}`);
   return text;
 }
 
@@ -54,8 +66,18 @@ const code = [
 ].join("\n");
 
 console.log("shipping", b64.length, "b64 chars → Zotero temp dir");
-const shipped = JSON.parse(await callTool("run_javascript", { code, timeout_ms: 120000 }));
-if (shipped.error || !shipped.result?.url) throw new Error(`ship failed: ${JSON.stringify(shipped.error ?? shipped)}`);
+const shipped = JSON.parse(
+  await callTool("run_javascript", { code, timeout_ms: 120000 }),
+);
+if (shipped.error || !shipped.result?.url)
+  throw new Error(`ship failed: ${JSON.stringify(shipped.error ?? shipped)}`);
 console.log("shipped:", shipped.result);
-console.log(await callTool("install_plugin_from_url", { url: shipped.result.url, self_upgrade: true }));
-console.log("self-upgrade scheduled — wait ~5s, then verify the addon version via run_javascript/AddonManager.");
+console.log(
+  await callTool("install_plugin_from_url", {
+    url: shipped.result.url,
+    self_upgrade: true,
+  }),
+);
+console.log(
+  "self-upgrade scheduled — wait ~5s, then verify the addon version via run_javascript/AddonManager.",
+);

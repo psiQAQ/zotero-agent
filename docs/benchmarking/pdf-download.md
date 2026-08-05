@@ -32,28 +32,28 @@ Zotero 7+ 内置 "Find Available PDF" 功能：先按 DOI → 出版商页 → O
   - **② 自建下载器型** —— 自己 `Zotero.HTTP.request` 抓页、`querySelector` 解析、`importFromURL/importFromFile` 落库，不碰原生 resolver。代表：**zotero7-scidb**。
   - **③ 混合型** —— 既注册原生 resolver（供 "Find Available PDF" 用），又保留一套自建下载器（供右键菜单手动抓 / 多源级联）。代表：**sanfy008-scihub**、**zotero-scipdf**。
 
-| 机制 | 抓取由谁负责 | 自动接入原生 OA | 维护成本 | 本组代表 |
-|---|---|---|---|---|
-| ① 原生 resolver 注册 | Zotero | 是（免费继承） | 低 | pdferret |
-| ② 自建下载器 | 插件自己 | 否（需自己实现 OA） | 高（追镜像变动） | zotero7-scidb |
-| ③ 混合 | 两者都有 | 是（resolver 部分） | 中 | sanfy008、scipdf |
+| 机制                 | 抓取由谁负责 | 自动接入原生 OA     | 维护成本         | 本组代表         |
+| -------------------- | ------------ | ------------------- | ---------------- | ---------------- |
+| ① 原生 resolver 注册 | Zotero       | 是（免费继承）      | 低               | pdferret         |
+| ② 自建下载器         | 插件自己     | 否（需自己实现 OA） | 高（追镜像变动） | zotero7-scidb    |
+| ③ 混合               | 两者都有     | 是（resolver 部分） | 中               | sanfy008、scipdf |
 
 ---
 
 ## 2. 对比表格
 
-| 维度 | **pdferret** | **sanfy008-scihub** | **zotero-scipdf** | **zotero7-scidb** |
-|---|---|---|---|---|
-| 定位 | 多源 DOI 下载器（可配 provider） | Sci-Hub + OA 多路兜底 | Sci-Hub 全文下载（成熟） | Sci-Hub/SciDB 下载（PoC） |
-| 主要下载源 | Sci-Hub、Anna's Archive SciDB、**自定义 provider** | 6 个 Sci-Hub 镜像 + **Semantic Scholar(OA)** + **LibGen** | 7 个 Sci-Hub 镜像 | Sci-Hub（默认 `sci-hub.ru`）/ Anna's Archive |
-| 下载机制 | **① 纯原生 resolver** | **③ 混合**（resolver + 自建） | **③ 混合**（resolver + 自建 fetcher） | **② 纯自建下载器** |
-| 接入原生 Find Available PDF | 是（核心） | 是（v3.0 主打） | 是（启动即注册 resolver） | 否 |
-| 自定义源 | 是（URL 模板 + selector + attribute） | 否（仅改镜像 URL） | 是（可增删 Sci-Hub 站点） | 否（仅改单一 endpoint） |
-| DOI 提取 | 交给 Zotero 原生 | DOI 字段 / extra / url | **多正则 + 5 字段 + 附件**（最强） | 仅 DOI 字段（最弱） |
-| 语言 / 技术栈 | TypeScript · zotero-plugin-toolkit · esbuild · **vitest 测试** | 纯 JavaScript · bootstrap.js | TypeScript · zotero-plugin-scaffold（windingwind 模板）· LargePrefHelper | TypeScript · zotero-plugin-scaffold（旧 toolkit v4） |
-| 许可证 | **Blue Oak 1.0.0**（宽松） | AGPL-3.0（LICENSE 文件；README 徽章误标 GPL-3.0） | AGPL-3.0-or-later | AGPL-3.0-or-later |
-| Zotero 兼容 | 7.0 – 9.* | 6.999 – 8.* | 6.999 – 9.* | 6.999 – **7.0.***（仅 7） |
-| 维护活跃度 | 活跃（末次 2026-05，210 commits） | 中（末次 2026-02，171 commits） | **最活跃/最成熟**（末次 2026-02，432 commits，版本至 8.0.4） | **停滞 PoC**（末次 2024-12，仅 3 commits） |
+| 维度                        | **pdferret**                                                   | **sanfy008-scihub**                                       | **zotero-scipdf**                                                        | **zotero7-scidb**                                    |
+| --------------------------- | -------------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------ | ---------------------------------------------------- |
+| 定位                        | 多源 DOI 下载器（可配 provider）                               | Sci-Hub + OA 多路兜底                                     | Sci-Hub 全文下载（成熟）                                                 | Sci-Hub/SciDB 下载（PoC）                            |
+| 主要下载源                  | Sci-Hub、Anna's Archive SciDB、**自定义 provider**             | 6 个 Sci-Hub 镜像 + **Semantic Scholar(OA)** + **LibGen** | 7 个 Sci-Hub 镜像                                                        | Sci-Hub（默认 `sci-hub.ru`）/ Anna's Archive         |
+| 下载机制                    | **① 纯原生 resolver**                                          | **③ 混合**（resolver + 自建）                             | **③ 混合**（resolver + 自建 fetcher）                                    | **② 纯自建下载器**                                   |
+| 接入原生 Find Available PDF | 是（核心）                                                     | 是（v3.0 主打）                                           | 是（启动即注册 resolver）                                                | 否                                                   |
+| 自定义源                    | 是（URL 模板 + selector + attribute）                          | 否（仅改镜像 URL）                                        | 是（可增删 Sci-Hub 站点）                                                | 否（仅改单一 endpoint）                              |
+| DOI 提取                    | 交给 Zotero 原生                                               | DOI 字段 / extra / url                                    | **多正则 + 5 字段 + 附件**（最强）                                       | 仅 DOI 字段（最弱）                                  |
+| 语言 / 技术栈               | TypeScript · zotero-plugin-toolkit · esbuild · **vitest 测试** | 纯 JavaScript · bootstrap.js                              | TypeScript · zotero-plugin-scaffold（windingwind 模板）· LargePrefHelper | TypeScript · zotero-plugin-scaffold（旧 toolkit v4） |
+| 许可证                      | **Blue Oak 1.0.0**（宽松）                                     | AGPL-3.0（LICENSE 文件；README 徽章误标 GPL-3.0）         | AGPL-3.0-or-later                                                        | AGPL-3.0-or-later                                    |
+| Zotero 兼容                 | 7.0 – 9.\*                                                     | 6.999 – 8.\*                                              | 6.999 – 9.\*                                                             | 6.999 – **7.0.\***（仅 7）                           |
+| 维护活跃度                  | 活跃（末次 2026-05，210 commits）                              | 中（末次 2026-02，171 commits）                           | **最活跃/最成熟**（末次 2026-02，432 commits，版本至 8.0.4）             | **停滞 PoC**（末次 2024-12，仅 3 commits）           |
 
 > 说明：维护活跃度基于 submodule 内 `git log`（相对本文写作日 2026-07-07）。许可证以仓库 LICENSE 文件为准。
 
@@ -119,12 +119,12 @@ Zotero 7+ 内置 "Find Available PDF" 功能：先按 DOI → 出版商页 → O
 
 ## 4. 选型建议与适用场景
 
-| 场景 | 推荐 | 理由 |
-|---|---|---|
-| 要最省心、随 Zotero 升级免维护、可扩展任意源 | **pdferret** | 纯原生 resolver，抓取交给 Zotero；provider 可视化扩展；宽松许可 |
-| 要高命中率、OA 优先、灰色源兜底 | **sanfy008-scihub** | OA(Semantic Scholar)→LibGen→浏览器多路级联 |
-| 要专攻 Sci-Hub、老库 DOI 不规整、要多镜像轮询 | **zotero-scipdf** | DOI 提取最强、镜像管理最讲究、工程最成熟 |
-| 要「自建下载器」范本 / 需 iframe 跟进逻辑 | **zotero7-scidb**（仅参考源码） | 已停更且不支持 Zotero 8/9，不建议实际安装 |
+| 场景                                          | 推荐                            | 理由                                                            |
+| --------------------------------------------- | ------------------------------- | --------------------------------------------------------------- |
+| 要最省心、随 Zotero 升级免维护、可扩展任意源  | **pdferret**                    | 纯原生 resolver，抓取交给 Zotero；provider 可视化扩展；宽松许可 |
+| 要高命中率、OA 优先、灰色源兜底               | **sanfy008-scihub**             | OA(Semantic Scholar)→LibGen→浏览器多路级联                      |
+| 要专攻 Sci-Hub、老库 DOI 不规整、要多镜像轮询 | **zotero-scipdf**               | DOI 提取最强、镜像管理最讲究、工程最成熟                        |
+| 要「自建下载器」范本 / 需 iframe 跟进逻辑     | **zotero7-scidb**（仅参考源码） | 已停更且不支持 Zotero 8/9，不建议实际安装                       |
 
 **几条通用判断：**
 

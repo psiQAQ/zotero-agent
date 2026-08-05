@@ -19,14 +19,14 @@
 
 ## 2. MCP 现状与缺口
 
-| 能力 | 现有工具 | 状态 |
-|---|---|---|
-| 按标识符**新建**条目 | `import_by_identifier`（DOI/arXiv/ISBN/PMID，走 translation engine，幂等） | ✅ 已实现 |
-| 缺 PDF 审计 + **OA** 下载 | `find_missing_pdfs`（`action=fetch` 调 `addAvailablePDF`） | ✅ 但只走 Zotero 默认 OA resolver（Unpaywall 镜像），**够不到 Sci-Hub 等非 OA 源** |
-| 刷新**已有**条目元数据（补空 DOI/摘要/字段） | — | ❌ **缺口**（当年 YAGNI 砍掉） |
-| 从标题**反查** DOI | — | ❌ 缺口（import 只认已知标识符） |
-| 从 PDF 全文**挖** DOI/arXiv | — | ❌ 缺口 |
-| 非 OA 下载源（Sci-Hub/Anna's Archive） | — | ❌ 缺口（未注册 resolver） |
+| 能力                                         | 现有工具                                                                   | 状态                                                                               |
+| -------------------------------------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| 按标识符**新建**条目                         | `import_by_identifier`（DOI/arXiv/ISBN/PMID，走 translation engine，幂等） | ✅ 已实现                                                                          |
+| 缺 PDF 审计 + **OA** 下载                    | `find_missing_pdfs`（`action=fetch` 调 `addAvailablePDF`）                 | ✅ 但只走 Zotero 默认 OA resolver（Unpaywall 镜像），**够不到 Sci-Hub 等非 OA 源** |
+| 刷新**已有**条目元数据（补空 DOI/摘要/字段） | —                                                                          | ❌ **缺口**（当年 YAGNI 砍掉）                                                     |
+| 从标题**反查** DOI                           | —                                                                          | ❌ 缺口（import 只认已知标识符）                                                   |
+| 从 PDF 全文**挖** DOI/arXiv                  | —                                                                          | ❌ 缺口                                                                            |
+| 非 OA 下载源（Sci-Hub/Anna's Archive）       | —                                                                          | ❌ 缺口（未注册 resolver）                                                         |
 
 本计划就是填平这 4 个缺口。
 
@@ -36,20 +36,20 @@
 
 （★ = 建议 clone 源码借鉴；「依赖」列是集成判定的关键——公共 API=可自实现，独有资产=需装插件）
 
-| 插件 | 数据源 | 核心能力 | 补**已有**条目 | Zotero 9 | 依赖性质 | 判定 |
-|---|---|---|---|---|---|---|
-| ★ **zotero-metadata-hunter** | CrossRef→DBLP→S2→arXiv（DOI 级联）；S2/PubMed/OpenAlex（摘要并行取先） | 补 DOI+摘要+venue/卷期页/ISSN/出版社/日期/语言/URL；预印本→正式版升级（迁移附件/笔记/批注） | ✅ 核心场景 | 需查 release | **纯公共 API** | **直接集成** |
-| ★ **zotero-zotadata** | CrossRef/OpenAlex/S2/OpenLibrary/GoogleBooks/DBLP（6 源） | 元数据全量刷新 + DOI/ISBN 反查发现 + PDF 检索(8 源) + 预印本处理 | ✅ | 8.0+（7 需旧版） | **纯公共 API** | **直接集成** |
-| ★ **ZotMeta** | DOI/ISBN/arXiv 记录 | 批量刷新；**从 PDF 全文缓存挖 DOI/arXiv**；给孤儿 PDF 建父条目；批量队列+进度 | ✅ | 需查 release | **纯公共 API + Zotero 全文索引** | **直接集成** |
-| ★ **zotero-format-metadata**（Linter） | CrossRef/S2/shortdoi/abbreviso | 规范化（标题句式、期刊缩写、语言字段、DOI/页码/卷号格式统一）+ 按标识符更新 | ✅（偏规范化） | 活跃维护 | **纯公共 API** | **直接集成**（规范化逻辑） |
-| ★ **zotero-doi-fix**（用户补充） | CrossRef | 检索/更新/校验 DOI，标题+作者+年份匹配 | ✅（仅 DOI） | **7/8/9 明确** | **纯公共 API** | **直接集成** |
-| zotero-shortdoi（MiguelDLM fork） | CrossRef+OpenAlex | 补 DOI + 校验清理无效 DOI + full metadata（含摘要） | ✅ | 标注新版 | 纯公共 API | 直接集成（并入上面） |
-| zotero-doi-finder | CrossRef | 纯补 DOI（标题相似度匹配，可批量） | ✅（仅 DOI） | 7 | 纯公共 API | 直接集成（并入） |
-| ajdavis/metadata-search、kentridge、Creling/Scraper | CrossRef/DBLP/OpenAlex/arXiv/S2 | **交互式**按标题搜→人工选→更新 | ✅ | 混杂 | 纯公共 API | 直接集成（自动匹配替代人工选） |
-| ZoteroAutomaticReferenceExtraction | OpenCitations/CrossRef/S2 | 从文章抽引文并导入（+摘要/被引数） | 建新条目 | 需查 | 纯公共 API | 直接集成（与现有 `find_related_papers` 互补） |
-| **Green Frog**（updateifsE） | **easyScholar** + DOI/题目 | 影响因子/中科院分区/JCR + 添加时更新元数据 | ✅ | 活跃 | **闭源浏览器插件数据接口** | **装插件** |
-| **Jasminum**（茉莉花） | **知网** translator | 中文 PDF 元数据识别、中文姓名拆分、知网抓取 | ✅（中文） | 8/9 | **知网 translator 生态 + 文件名识别** | **装插件**（中文文献多时） |
-| AI4Paper | 闭源商业后端 | AI 综述/搜文献/期刊分级/刷新元数据 | ✅ | 7/8/9 | **闭源商业（7 天试用）** | 不集成（商业） |
+| 插件                                                | 数据源                                                                 | 核心能力                                                                                    | 补**已有**条目 | Zotero 9         | 依赖性质                              | 判定                                          |
+| --------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | -------------- | ---------------- | ------------------------------------- | --------------------------------------------- |
+| ★ **zotero-metadata-hunter**                        | CrossRef→DBLP→S2→arXiv（DOI 级联）；S2/PubMed/OpenAlex（摘要并行取先） | 补 DOI+摘要+venue/卷期页/ISSN/出版社/日期/语言/URL；预印本→正式版升级（迁移附件/笔记/批注） | ✅ 核心场景    | 需查 release     | **纯公共 API**                        | **直接集成**                                  |
+| ★ **zotero-zotadata**                               | CrossRef/OpenAlex/S2/OpenLibrary/GoogleBooks/DBLP（6 源）              | 元数据全量刷新 + DOI/ISBN 反查发现 + PDF 检索(8 源) + 预印本处理                            | ✅             | 8.0+（7 需旧版） | **纯公共 API**                        | **直接集成**                                  |
+| ★ **ZotMeta**                                       | DOI/ISBN/arXiv 记录                                                    | 批量刷新；**从 PDF 全文缓存挖 DOI/arXiv**；给孤儿 PDF 建父条目；批量队列+进度               | ✅             | 需查 release     | **纯公共 API + Zotero 全文索引**      | **直接集成**                                  |
+| ★ **zotero-format-metadata**（Linter）              | CrossRef/S2/shortdoi/abbreviso                                         | 规范化（标题句式、期刊缩写、语言字段、DOI/页码/卷号格式统一）+ 按标识符更新                 | ✅（偏规范化） | 活跃维护         | **纯公共 API**                        | **直接集成**（规范化逻辑）                    |
+| ★ **zotero-doi-fix**（用户补充）                    | CrossRef                                                               | 检索/更新/校验 DOI，标题+作者+年份匹配                                                      | ✅（仅 DOI）   | **7/8/9 明确**   | **纯公共 API**                        | **直接集成**                                  |
+| zotero-shortdoi（MiguelDLM fork）                   | CrossRef+OpenAlex                                                      | 补 DOI + 校验清理无效 DOI + full metadata（含摘要）                                         | ✅             | 标注新版         | 纯公共 API                            | 直接集成（并入上面）                          |
+| zotero-doi-finder                                   | CrossRef                                                               | 纯补 DOI（标题相似度匹配，可批量）                                                          | ✅（仅 DOI）   | 7                | 纯公共 API                            | 直接集成（并入）                              |
+| ajdavis/metadata-search、kentridge、Creling/Scraper | CrossRef/DBLP/OpenAlex/arXiv/S2                                        | **交互式**按标题搜→人工选→更新                                                              | ✅             | 混杂             | 纯公共 API                            | 直接集成（自动匹配替代人工选）                |
+| ZoteroAutomaticReferenceExtraction                  | OpenCitations/CrossRef/S2                                              | 从文章抽引文并导入（+摘要/被引数）                                                          | 建新条目       | 需查             | 纯公共 API                            | 直接集成（与现有 `find_related_papers` 互补） |
+| **Green Frog**（updateifsE）                        | **easyScholar** + DOI/题目                                             | 影响因子/中科院分区/JCR + 添加时更新元数据                                                  | ✅             | 活跃             | **闭源浏览器插件数据接口**            | **装插件**                                    |
+| **Jasminum**（茉莉花）                              | **知网** translator                                                    | 中文 PDF 元数据识别、中文姓名拆分、知网抓取                                                 | ✅（中文）     | 8/9              | **知网 translator 生态 + 文件名识别** | **装插件**（中文文献多时）                    |
+| AI4Paper                                            | 闭源商业后端                                                           | AI 综述/搜文献/期刊分级/刷新元数据                                                          | ✅             | 7/8/9            | **闭源商业（7 天试用）**              | 不集成（商业）                                |
 
 ---
 
@@ -57,14 +57,14 @@
 
 **关键洞察：下面除 zotadata 外全部基于同一个 Zotero 原生机制**（Custom PDF Resolvers）。它们的差异只在「预置了哪些站点」和「pref 管理 UI」——这些对 MCP 毫无意义，MCP 直接写 pref 即可。
 
-| 插件 | 下载源 | 机制 | 多源/fallback | Zotero 9 | 判定 |
-|---|---|---|---|---|---|
-| ★ **zotero-scipdf**（syt2，791★，主力） | Sci-Hub（多镜像可配） | **写 native resolver pref** | 多镜像逗号分隔 | 7/8（v8.0.4） | **直接集成**（注册 resolver，无需装） |
-| ★ **pdferret**（urschrei） | Sci-Hub + **Anna's Archive** + **自定义 provider**（URL 模板+CSS selector+attribute） | **写 native resolver pref** | ✅ 可加任意源 | 8.x | **直接集成**（其 provider 抽象最值得抄） |
-| sanfy008/scihub | Sci-Hub（6 镜像预置） | 写 native resolver pref | ✅ | 7/8 | 直接集成（并入） |
-| 0xc1c4da/zotero7-scidb | Sci-Hub / **SciDB** | 写 native resolver pref | 端点可换 | 7 | 直接集成（SciDB 端点补入） |
-| ethanwillis/zotero-scihub | Sci-Hub | 旧 XUL（元祖） | ✗ | 停更（6/7 前） | 仅参考 |
-| zotero-zotadata（下载侧） | Unpaywall/CORE/arXiv/LibGen/Sci-Hub/IA（8 源） | **自建下载逻辑**（非纯 resolver） | ✅ 失败自动降级、Sci-Hub 兜底 | 8.0+ | **直接集成**（多源降级策略照抄） |
+| 插件                                    | 下载源                                                                                | 机制                              | 多源/fallback                 | Zotero 9       | 判定                                     |
+| --------------------------------------- | ------------------------------------------------------------------------------------- | --------------------------------- | ----------------------------- | -------------- | ---------------------------------------- |
+| ★ **zotero-scipdf**（syt2，791★，主力） | Sci-Hub（多镜像可配）                                                                 | **写 native resolver pref**       | 多镜像逗号分隔                | 7/8（v8.0.4）  | **直接集成**（注册 resolver，无需装）    |
+| ★ **pdferret**（urschrei）              | Sci-Hub + **Anna's Archive** + **自定义 provider**（URL 模板+CSS selector+attribute） | **写 native resolver pref**       | ✅ 可加任意源                 | 8.x            | **直接集成**（其 provider 抽象最值得抄） |
+| sanfy008/scihub                         | Sci-Hub（6 镜像预置）                                                                 | 写 native resolver pref           | ✅                            | 7/8            | 直接集成（并入）                         |
+| 0xc1c4da/zotero7-scidb                  | Sci-Hub / **SciDB**                                                                   | 写 native resolver pref           | 端点可换                      | 7              | 直接集成（SciDB 端点补入）               |
+| ethanwillis/zotero-scihub               | Sci-Hub                                                                               | 旧 XUL（元祖）                    | ✗                             | 停更（6/7 前） | 仅参考                                   |
+| zotero-zotadata（下载侧）               | Unpaywall/CORE/arXiv/LibGen/Sci-Hub/IA（8 源）                                        | **自建下载逻辑**（非纯 resolver） | ✅ 失败自动降级、Sci-Hub 兜底 | 8.0+           | **直接集成**（多源降级策略照抄）         |
 
 > ⚠️ 合规：Sci-Hub/Anna's Archive/LibGen 属灰色源。计划把它们做成**默认关闭、需显式开启**的 resolver（与 zotadata「Sci-Hub 默认关、仅作最后兜底」一致），OA 源（Unpaywall/arXiv/CORE）默认开。用户自负辖区合规。
 
@@ -73,10 +73,12 @@
 ## 5. 集成策略：三分类
 
 **A 类——直接集成进 MCP（不装插件）**：能力核心是公共 API 或 Zotero 原生机制，我们能自实现。**这是绝大多数**。
+
 - 优势：① 不受插件的 Zotero 版本兼容性约束（我们跑在进程内，API 直调）；② 无 UI，纯工具化，能被 Agent 编排（如「发现相关文献→补库→补元数据→下 PDF」一条链）；③ 一处维护。
 - 覆盖：metadata-hunter 全套、zotadata（元数据+下载多源）、ZotMeta（PDF 挖标识符）、format-metadata（规范化）、doi-fix/doi-finder/shortdoi（DOI）、scipdf/pdferret/sanfy008/scidb（下载 resolver）。
 
 **B 类——装插件 + MCP 调用**：依赖独有闭源数据源，自实现成本过高或不可能。
+
 - **Green Frog（easyScholar）**：影响因子/分区数据来自 easyScholar 闭源接口，无公共替代。装插件；MCP 侧经 `run_javascript` 触发其更新逻辑（需查它是否挂全局方法，多数 UI 插件没有 → 可能只能提示用户手动，或退而用 OpenAlex 的 venue 信息近似）。
 - **Jasminum（知网）**：中文文献量大时装；知网元数据也可经 `translators_CN` 在进程内跑，边界模糊——**若中文文献少，A 类的 translation engine + 中文 translator 已够，可不装**。
 
@@ -139,6 +141,7 @@ git commit -m "refs: add metadata-enrich + pdf-download reference submodules"
 ```
 
 可选追加（按需）：
+
 ```bash
 # 下载多源降级参考（scidb 端点、doi 匹配轻量参考）
 git submodule add https://github.com/0xc1c4da/zotero7-scidb.git                   refs/pdf-download/zotero7-scidb

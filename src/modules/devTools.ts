@@ -9,11 +9,16 @@
 const SELF_OP_DEFER_MS = 500;
 
 function getAddonManager(): any {
-  return ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs").AddonManager;
+  return ChromeUtils.importESModule(
+    "resource://gre/modules/AddonManager.sys.mjs",
+  ).AddonManager;
 }
 
 /** Reload an installed plugin. Omitting addonId means "reload this plugin itself". */
-export async function reloadPlugin(addonId: string | undefined, selfId: string): Promise<any> {
+export async function reloadPlugin(
+  addonId: string | undefined,
+  selfId: string,
+): Promise<any> {
   const AddonManager = getAddonManager();
   const targetId = addonId || selfId;
   const addon = await AddonManager.getAddonByID(targetId);
@@ -21,9 +26,17 @@ export async function reloadPlugin(addonId: string | undefined, selfId: string):
   if (addon.id === selfId) {
     // Reloading ourselves kills this server mid-response: reply first, reload after.
     setTimeout(() => {
-      addon.reload().catch((e: any) => ztoolkit.log(`[devTools] self-reload failed: ${e}`, "error"));
+      addon
+        .reload()
+        .catch((e: any) =>
+          ztoolkit.log(`[devTools] self-reload failed: ${e}`, "error"),
+        );
     }, SELF_OP_DEFER_MS);
-    return { scheduled: true, addonId: addon.id, note: "Self-reload in 500ms; this connection will drop briefly. Reconnect and verify via /mcp/status." };
+    return {
+      scheduled: true,
+      addonId: addon.id,
+      note: "Self-reload in 500ms; this connection will drop briefly. Reconnect and verify via /mcp/status.",
+    };
   }
   await addon.reload();
   return { reloaded: addon.id, version: addon.version };
@@ -35,7 +48,10 @@ export async function reloadPlugin(addonId: string | undefined, selfId: string):
  * self installs are deferred so the response can flush before the server dies; non-self
  * installs run inline and report the installed id/version.
  */
-export async function installPluginFromUrl(url: string, selfUpgrade: boolean): Promise<any> {
+export async function installPluginFromUrl(
+  url: string,
+  selfUpgrade: boolean,
+): Promise<any> {
   if (!/^(https?|file):\/\//i.test(String(url || ""))) {
     throw new Error("URL must be http(s):// or file://");
   }
@@ -43,7 +59,14 @@ export async function installPluginFromUrl(url: string, selfUpgrade: boolean): P
   const install = await AddonManager.getInstallForURL(url);
   if (selfUpgrade) {
     setTimeout(() => {
-      install.install().catch((e: any) => ztoolkit.log(`[devTools] deferred self-upgrade failed: ${e}`, "error"));
+      install
+        .install()
+        .catch((e: any) =>
+          ztoolkit.log(
+            `[devTools] deferred self-upgrade failed: ${e}`,
+            "error",
+          ),
+        );
     }, SELF_OP_DEFER_MS);
     return {
       scheduled: true,
