@@ -31,6 +31,13 @@
 - **本地单测**：`npm run test:unit` —— `test/*.test.cjs` 纯函数单测（node 直跑，无框架，runner `scripts/unit-test.mjs`），覆盖 auth / eval / HTTP 字节读取 / MCP 协议 / 元数据合并 / PDF 识别与解析器 / 标题相似度 / hybrid search 等模块
 - **部署后全栈回归**：`src/modules/selfTest.ts`，startup 时挂载为 `Zotero.ZoteroAgentSelfTest`。约 32 场景：协议层（initialize 版本协商、401/403、-32601/-32602、`isError` 语义)+ 工具层（import 幂等、WoS 工具显隐、批量导入 dry-run、preprint 升级、DOI repair、伴生插件桥接、写类工具 dry-run 默认、搜索降级级联、CJK mojibake 回归、pdf resolvers 往返等）。版本更新部署后跑：`run_javascript` 里 `return await Zotero.ZoteroAgentSelfTest.run('protocol')`；`.list()` 列可用套件
 
+### 下一版本必须清理的 lint 基线（记录于 2026-08-05）
+
+- 当前 `npm run lint:check`（`prettier --check . && eslint .`）不是干净基线：Prettier 报告 85 个文件，随后因 `&&` 短路而不会继续执行 ESLint
+- 单独运行 `npx eslint .` 当前报告 69 个既有错误；其中包括 `src/modules/unifiedContentExtractor.ts:287` 的 `prefer-const`，不应误记为仓库唯一的 ESLint 问题
+- **下次任何版本更新在改版本号 / 打 tag 前，Agent 必须同步清理全部 Prettier 与 ESLint 基线**；格式化改动优先单独提交，规则误报则最小修正 ESLint 环境 / 配置，不用行为代码绕过
+- 发布门槛：`npm run lint:check`、`npm run test:unit`、`npm run build` 均退出码为 0；不得再以“既有基线”为由跳过 lint
+
 ## 4. 发布流程（版本控制 + 云端 CI + update.json）
 
 **版本控制**靠 `npm version`（一步做三件事：改 `package.json` 的 version、建一个 commit、打 tag `v<version>`）。semver = **主.次.补丁** = 破坏性改动 . 向后兼容新功能 . 向后兼容修复：
