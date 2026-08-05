@@ -4,6 +4,13 @@ Forked from [cookjohn/zotero-mcp](https://github.com/cookjohn/zotero-mcp) (upstr
 
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versioning adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.2.1] - 2026-08-05
+
+### Fixed
+- `get_content` now reads Zotero's native `.zotero-ft-cache` before invoking the PDF worker and reports partial-index metadata (`indexedPages`, `totalPages`, `partial`), preventing large indexed PDFs from timing out
+- `search_fulltext` now uses Zotero's native `fulltextContent` search and reads snippets from the same cache instead of scanning and reparsing library PDFs
+- Added regression coverage for cache-path compatibility, partial PDF indexes, and native full-text search; unit tests: 100 → 102
+
 ## [2.2.0] - 2026-07-19
 
 ### Added

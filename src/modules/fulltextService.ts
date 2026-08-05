@@ -3,6 +3,8 @@
  * Handles extraction and retrieval of full-text content from various sources
  */
 
+import { performFulltextSearch } from "./searchEngine";
+
 declare let Zotero: any;
 declare let ztoolkit: ZToolkit;
 
@@ -281,75 +283,48 @@ export class FulltextService {
       } = options;
       ztoolkit.log(`[FulltextService] Searching fulltext for: "${query}"`);
 
-      const results = [];
-      const searchRegex = new RegExp(
-        query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 
-        caseSensitive ? 'g' : 'gi'
+      const { itemIDs, matchDetails } = await performFulltextSearch(
+        query,
+        libraryID,
+        "both",
+        "contains",
+        contextLength,
+        caseSensitive,
       );
+      const allowedKeys = Array.isArray(itemKeys) ? new Set(itemKeys) : null;
+      const results = itemIDs.flatMap((itemID) => {
+        const item = Zotero.Items.get(itemID);
+        if (!item || (allowedKeys && !allowedKeys.has(item.key))) return [];
 
-      // Get items to search
-      let itemsToSearch;
-      if (itemKeys && Array.isArray(itemKeys)) {
-        itemsToSearch = (await Promise.all(itemKeys.map(key =>
-          Zotero.Items.getByLibraryAndKeyAsync(libraryID, key)
-        ))).filter(item => item);
-      } else {
-        // Search all items (limit for performance)
-        const allItems = await Zotero.Items.getAll(libraryID);
-        itemsToSearch = allItems.slice(0, 1000); // Limit for performance
-      }
+        const details = matchDetails.get(itemID);
+        if (!details) return [];
+        const matches = [
+          ...details.attachments.map((attachment: any) => ({
+            type: "attachment",
+            filename: attachment.filename || null,
+            match: query,
+            context: attachment.snippet,
+            position: null,
+          })),
+          ...details.notes.map((note: any) => ({
+            type: "note",
+            filename: null,
+            match: query,
+            context: note.snippet,
+            position: null,
+          })),
+        ].filter((match) => match.context);
+        if (!matches.length) return [];
 
-      for (const item of itemsToSearch) {
-        if (results.length >= maxResults) break;
-
-        try {
-          const fulltext = await this.getItemFulltext(item.key, libraryID);
-          const matches = [];
-
-          // Search in different content types
-          const searchSources = [
-            { content: fulltext.abstract, type: 'abstract' },
-            ...fulltext.fulltext.attachments.map((att: any) => ({ content: att.content, type: 'attachment', filename: att.filename })),
-            ...fulltext.fulltext.notes.map((note: any) => ({ content: note.content, type: 'note', title: note.title }))
-          ];
-
-          if (fulltext.fulltext.webpage) {
-            searchSources.push({ content: fulltext.fulltext.webpage.content, type: 'webpage' });
-          }
-
-          for (const source of searchSources) {
-            if (!source.content) continue;
-
-            const sourceMatches = [...source.content.matchAll(searchRegex)];
-            for (const match of sourceMatches) {
-              const startPos = Math.max(0, match.index - contextLength);
-              const endPos = Math.min(source.content.length, match.index + match[0].length + contextLength);
-              const context = source.content.substring(startPos, endPos);
-
-              matches.push({
-                type: source.type,
-                filename: source.filename || source.title || null,
-                match: match[0],
-                context: context.trim(),
-                position: match.index
-              });
-            }
-          }
-
-          if (matches.length > 0) {
-            results.push({
-              itemKey: item.key,
-              title: item.getDisplayTitle(),
-              itemType: item.itemType,
-              totalMatches: matches.length,
-              matches: matches.slice(0, 10), // Limit matches per item
-              relevanceScore: matches.length
-            });
-          }
-        } catch (error) {
-          ztoolkit.log(`[FulltextService] Error searching item ${item.key}: ${error}`, "warn");
-        }
-      }
+        return [{
+          itemKey: item.key,
+          title: item.getDisplayTitle(),
+          itemType: item.itemType,
+          totalMatches: details.score,
+          matches: matches.slice(0, 10),
+          relevanceScore: details.score,
+        }];
+      });
 
       // Sort by relevance
       results.sort((a, b) => b.relevanceScore - a.relevanceScore);

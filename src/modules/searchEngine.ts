@@ -1,4 +1,5 @@
 import { formatItem, formatItemBrief } from "./itemFormatter";
+import { readZoteroFulltextCache } from "./zoteroFulltext";
 
 declare let ztoolkit: ZToolkit;
 
@@ -337,11 +338,13 @@ function calculateRelevanceScore(
  * @param operator 操作符
  * @returns 匹配的项目ID列表
  */
-async function performFulltextSearch(
+export async function performFulltextSearch(
   query: string,
   libraryID: number,
   mode: "attachment" | "note" | "both" = "both",
-  operator: "contains" | "exact" | "regex" = "contains"
+  operator: "contains" | "exact" | "regex" = "contains",
+  contextLength: number = 50,
+  caseSensitive: boolean = false,
 ): Promise<{ itemIDs: number[], matchDetails: Map<number, any> }> {
   const matchDetails = new Map<number, any>();
   const itemIDSet = new Set<number>();
@@ -383,33 +386,26 @@ async function performFulltextSearch(
 
           const details = matchDetails.get(targetID);
 
-          // 尝试通过 SQL 直接提取 snippet，避免加载完整附件文本
+          // Zotero's native search finds candidates; its cache provides the snippet.
           let snippet = '';
           try {
-            const sqlResult = await Zotero.DB.valueQueryAsync(
-              `SELECT substr(content, max(1, instr(lower(content), lower(?1)) - 50), 150) FROM fulltextContent WHERE itemID = ?2`,
-              [query, attachment.id]
-            );
-            if (sqlResult) {
-              snippet = '...' + sqlResult + '...';
-            }
-          } catch (_dbErr) {
-            // Fallback: 加载文本但限制前 50KB
-            try {
-              const content = await attachment.attachmentText || '';
-              if (content) {
-                const searchContent = content.length > 50000 ? content.substring(0, 50000) : content;
-                const queryPos = searchContent.toLowerCase().indexOf(query.toLowerCase());
-                if (queryPos >= 0) {
-                  const start = Math.max(0, queryPos - 50);
-                  const end = Math.min(searchContent.length, queryPos + query.length + 50);
-                  snippet = '...' + searchContent.substring(start, end) + '...';
-                }
+            const cached = await readZoteroFulltextCache(attachment);
+            if (cached) {
+              const searchContent = cached.content;
+              const queryPos = caseSensitive
+                ? searchContent.indexOf(query)
+                : searchContent.toLowerCase().indexOf(query.toLowerCase());
+              if (queryPos >= 0) {
+                const start = Math.max(0, queryPos - contextLength);
+                const end = Math.min(searchContent.length, queryPos + query.length + contextLength);
+                snippet = '...' + searchContent.substring(start, end) + '...';
               }
-            } catch (_e) {
-              snippet = '';
             }
+          } catch (_e) {
+            snippet = '';
           }
+
+          if (!snippet) continue;
 
           details.attachments.push({
             attachmentID: attachment.id,
@@ -463,10 +459,12 @@ async function performFulltextSearch(
           // 提取匹配片段
           if (noteContent) {
             const cleanContent = noteContent.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
-            const queryPos = cleanContent.toLowerCase().indexOf(query.toLowerCase());
+            const queryPos = caseSensitive
+              ? cleanContent.indexOf(query)
+              : cleanContent.toLowerCase().indexOf(query.toLowerCase());
             if (queryPos >= 0) {
-              const start = Math.max(0, queryPos - 50);
-              const end = Math.min(cleanContent.length, queryPos + query.length + 50);
+              const start = Math.max(0, queryPos - contextLength);
+              const end = Math.min(cleanContent.length, queryPos + query.length + contextLength);
               snippet = '...' + cleanContent.substring(start, end) + '...';
             }
           }

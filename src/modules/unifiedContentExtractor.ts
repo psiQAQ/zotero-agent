@@ -11,6 +11,7 @@ import { PDFProcessor } from "./pdfProcessor";
 import { MCPSettingsService } from "./mcpSettingsService";
 import { IntelligentContentProcessor, ContentControl, ProcessingResult } from "./intelligentContentProcessor";
 import { TextFormatter } from "./textFormatter";
+import { readZoteroFulltextCache, ZoteroCachedFulltext } from "./zoteroFulltext";
 
 declare let Zotero: any;
 declare let ztoolkit: ZToolkit;
@@ -47,6 +48,12 @@ export interface ContentResult {
       expansionTriggered: boolean;
     };
   };
+}
+
+interface PDFTextResult {
+  content: string;
+  extractionMethod: string;
+  fulltextIndex?: Omit<ZoteroCachedFulltext, "content">;
 }
 
 export class UnifiedContentExtractor {
@@ -395,12 +402,15 @@ export class UnifiedContentExtractor {
 
     let content = '';
     let extractionMethod = 'unknown';
+    let fulltextIndex: PDFTextResult["fulltextIndex"];
 
     try {
       // Unified extraction logic based on file type
       if (this.isPDF(attachment, contentType)) {
-        content = await this.extractPDFText(filePath, attachment.id);
-        extractionMethod = 'pdf_cached_or_extracted';
+        const extracted = await this.extractPDFText(filePath, attachment);
+        content = extracted.content;
+        extractionMethod = extracted.extractionMethod;
+        fulltextIndex = extracted.fulltextIndex;
       } else if (this.isHTML(contentType)) {
         content = await this.extractHTMLText(filePath);
         extractionMethod = 'html_parsing';
@@ -445,7 +455,8 @@ export class UnifiedContentExtractor {
         originalLength,
         truncated: finalContent.length < originalLength,
         extractionMethod,
-        extractedAt: new Date().toISOString()
+        extractedAt: new Date().toISOString(),
+        ...(fulltextIndex ? { fulltextIndex } : {})
       };
 
       // Add intelligent processing metadata if used
@@ -487,16 +498,13 @@ export class UnifiedContentExtractor {
   /**
    * Try to get cached fulltext from Zotero's index (much faster than extraction)
    */
-  private async getZoteroCachedFulltext(attachmentId: number): Promise<string | null> {
+  private async getZoteroCachedFulltext(attachment: any): Promise<ZoteroCachedFulltext | null> {
     try {
-      if (Zotero.Fulltext && Zotero.Fulltext.getItemContent) {
-        const content = await Zotero.Fulltext.getItemContent(attachmentId);
-        if (content && content.content && content.content.trim().length > 0) {
-          ztoolkit.log(`[UnifiedContentExtractor] Using Zotero cached fulltext (${content.content.length} chars)`);
-          return content.content;
-        }
+      const cached = await readZoteroFulltextCache(attachment);
+      if (cached) {
+        ztoolkit.log(`[UnifiedContentExtractor] Using Zotero cached fulltext (${cached.content.length} chars)`);
       }
-      return null;
+      return cached;
     } catch (error) {
       ztoolkit.log(`[UnifiedContentExtractor] Zotero fulltext cache not available: ${error}`, "warn");
       return null;
@@ -506,12 +514,17 @@ export class UnifiedContentExtractor {
   /**
    * Extract text from PDF - first try Zotero cache, then fallback to PDFProcessor
    */
-  private async extractPDFText(filePath: string, attachmentId?: number): Promise<string> {
+  private async extractPDFText(filePath: string, attachment?: any): Promise<PDFTextResult> {
     // First try Zotero's cached fulltext (much faster)
-    if (attachmentId) {
-      const cachedText = await this.getZoteroCachedFulltext(attachmentId);
-      if (cachedText) {
-        return TextFormatter.formatPDFText(cachedText);
+    if (attachment) {
+      const cached = await this.getZoteroCachedFulltext(attachment);
+      if (cached) {
+        const { content, ...fulltextIndex } = cached;
+        return {
+          content: TextFormatter.formatPDFText(content),
+          extractionMethod: "zotero_fulltext_cache",
+          fulltextIndex,
+        };
       }
     }
 
@@ -520,12 +533,18 @@ export class UnifiedContentExtractor {
     try {
       ztoolkit.log(`[UnifiedContentExtractor] Fallback to PDFProcessor for: ${filePath}`);
       const rawText = await processor.extractText(filePath);
-      return TextFormatter.formatPDFText(rawText);
+      return {
+        content: TextFormatter.formatPDFText(rawText),
+        extractionMethod: "pdf_processor",
+      };
     } catch (error) {
       const errorMsg = error instanceof Error ? error.message : String(error);
       ztoolkit.log(`[UnifiedContentExtractor] PDF extraction failed: ${errorMsg}`, "warn");
       if (errorMsg.includes('timed out')) {
-        return `[PDF extraction timed out - file may be too large. Try indexing the PDF in Zotero first.]`;
+        return {
+          content: `[PDF extraction timed out - file may be too large. Try indexing the PDF in Zotero first.]`,
+          extractionMethod: "error",
+        };
       }
       throw error;
     } finally {
