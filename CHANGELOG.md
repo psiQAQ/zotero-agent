@@ -4,6 +4,14 @@ Forked from [cookjohn/zotero-mcp](https://github.com/cookjohn/zotero-mcp) (upstr
 
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versioning adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.2.2] - 2026-08-05
+
+### Changed
+
+- Established a repository-wide Prettier baseline across the 85 previously nonconforming files
+- Cleared the 69-error ESLint baseline with behavior-preserving fixes and precise environment overrides for Node scripts/tests and Zotero's intentional lazy `require()` sites
+- Made `npm run lint:check`, `npm run test:unit`, and `npm run build` mandatory release gates
+
 ## [2.2.1] - 2026-08-05
 
 ### Fixed
