@@ -249,7 +249,9 @@ export class VectorStore {
       try {
         try {
           await this.db.closeDatabase();
-        } catch (_) {}
+        } catch (_) {
+          // Ignore close failures while replacing a corrupt database.
+        }
 
         const backupPath = this.dbPath + ".corrupt." + Date.now();
         try {
@@ -264,7 +266,9 @@ export class VectorStore {
         for (const suffix of ["-wal", "-shm"]) {
           try {
             await IOUtils.remove(this.dbPath + suffix);
-          } catch (_) {}
+          } catch (_) {
+            // Sidecar files may not exist.
+          }
         }
 
         this.db = new Zotero.DBConnection(this.dbPath);
@@ -281,7 +285,9 @@ export class VectorStore {
               type: "default",
             })
             .show();
-        } catch (_) {}
+        } catch (_) {
+          // UI notification is non-critical.
+        }
 
         return false;
       } catch (recreateError) {
@@ -448,7 +454,9 @@ export class VectorStore {
           type: "default",
         })
         .show();
-    } catch (_) {}
+    } catch (_) {
+      // UI notification is non-critical.
+    }
 
     // Use pure SQL to migrate blobs - avoids JS blob binding issues (NS_ERROR_UNEXPECTED)
     // INSERT OR IGNORE ensures idempotency for partial re-runs

@@ -79,6 +79,7 @@ export class TextQualityPreprocessor {
       .replace(/ {3,}/g, "  ");
 
     // 2. Remove control characters (keep newlines)
+    // eslint-disable-next-line no-control-regex -- C0 cleanup is intentional.
     processed = processed.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, "");
 
     // 3. Remove garbage lines (OCR failures)
@@ -177,9 +178,9 @@ export class TextQualityPreprocessor {
     }
 
     // 2. Punctuation ratio
-    const punct = (
-      text.match(/[，。、；：""''！？…—,.;:!?"'\-\(\)\[\]]/g) || []
-    ).length;
+    const punct =
+      // eslint-disable-next-line no-useless-escape -- explicit punctuation set.
+      (text.match(/[，。、；：""''！？…—,.;:!?"'\-\(\)\[\]]/g) || []).length;
     const punctRatio = punct / text.length;
     if (punctRatio > 0.25) {
       score -= 30;
@@ -344,7 +345,7 @@ export class TextChunker {
 
     // Detect abstract (Chinese and English)
     const abstractPatterns = [
-      /^(摘\s*要|Abstract|ABSTRACT)[：:\s]*\n?([\s\S]*?)(?=\n\s*\n|关键词|Keywords|Key\s*words|1\s*[\.、]|一[、．.]|Introduction|引言)/im,
+      /^(摘\s*要|Abstract|ABSTRACT)[：:\s]*\n?([\s\S]*?)(?=\n\s*\n|关键词|Keywords|Key\s*words|1\s*[.、]|一[、．.]|Introduction|引言)/im,
       /(摘\s*要|Abstract)[：:\s]*([\s\S]{50,800}?)(?=\n\s*\n)/im,
     ];
 
@@ -378,11 +379,11 @@ export class TextChunker {
         levelFn: () => 1,
       },
       {
-        pattern: /^(\d+)[\.．]\s*(.{2,50})$/gm,
+        pattern: /^(\d+)[.．]\s*(.{2,50})$/gm,
         levelFn: (m) => (m.length === 1 ? 1 : 2),
       },
       {
-        pattern: /^(\d+\.\d+)[\.．]?\s*(.{2,50})$/gm,
+        pattern: /^(\d+\.\d+)[.．]?\s*(.{2,50})$/gm,
         levelFn: () => 2,
       },
       {

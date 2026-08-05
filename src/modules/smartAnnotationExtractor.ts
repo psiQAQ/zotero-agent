@@ -705,7 +705,7 @@ export class SmartAnnotationExtractor {
 
     for (const annotation of sortedAnnotations) {
       // Determine processing mode based on remaining budget and annotation importance
-      let processMode = this.selectProcessingMode(
+      const processMode = this.selectProcessingMode(
         tokenBudget,
         annotation.importance,
         outputMode,

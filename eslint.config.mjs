@@ -14,11 +14,21 @@ export default zotero({
       },
     },
     {
-      files: ["scripts/**/*.js"],
+      files: ["scripts/**/*.{js,mjs,cjs}", "test/**/*.cjs"],
       languageOptions: {
         globals: {
           ...globals.node,
         },
+      },
+    },
+    {
+      files: [
+        "src/hooks.ts",
+        "src/modules/preferenceScript.ts",
+        "src/modules/semanticIndexColumn.ts",
+      ],
+      rules: {
+        "@typescript-eslint/no-require-imports": "off",
       },
     },
   ],

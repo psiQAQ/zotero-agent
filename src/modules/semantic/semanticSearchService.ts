@@ -778,9 +778,6 @@ export class SemanticSearchService {
     }
 
     // Timestamps changed - try to use cached content first (avoid PDF re-extraction)
-    let content: string;
-    let contentHash: string;
-
     const cached = await this.vectorStore.getCachedContent(item.key);
     if (cached) {
       // Check if cached content hash matches stored index hash
@@ -820,7 +817,7 @@ export class SemanticSearchService {
     }
 
     // Extract content (PDF extraction happens here)
-    content = await this.extractItemContent(item, sharedProcessor);
+    const content = await this.extractItemContent(item, sharedProcessor);
     if (!content.trim()) {
       // Mark item in index_status even with no content, to prevent repeated rebuild attempts
       await this.vectorStore.updateIndexStatus(
@@ -854,7 +851,7 @@ export class SemanticSearchService {
     }
 
     // Calculate content hash
-    contentHash = this.hashContent(content);
+    const contentHash = this.hashContent(content);
 
     // Cache the extracted content for future use
     await this.vectorStore.setCachedContent(item.key, content, contentHash);

@@ -3766,7 +3766,7 @@ export class StreamableMCPServer {
       );
     });
     const response = await Promise.race([searchPromise, timeoutPromise]);
-    let result = response.body ? JSON.parse(response.body) : response;
+    const result = response.body ? JSON.parse(response.body) : response;
 
     // Add mode information to metadata
     if (result && typeof result === "object") {
@@ -3816,7 +3816,7 @@ export class StreamableMCPServer {
 
     // Call the dedicated item details handler
     const response = await handleGetItem({ 1: itemKey }, queryParams);
-    let result = response.body ? JSON.parse(response.body) : response;
+    const result = response.body ? JSON.parse(response.body) : response;
 
     // Add mode information to metadata
     if (result && typeof result === "object") {
@@ -3911,7 +3911,7 @@ export class StreamableMCPServer {
     }
 
     const response = await handleGetCollections(collectionParams);
-    let result = response.body ? JSON.parse(response.body) : response;
+    const result = response.body ? JSON.parse(response.body) : response;
 
     // Add mode information to metadata
     if (result && typeof result === "object") {
@@ -4077,7 +4077,7 @@ export class StreamableMCPServer {
     }
 
     const response = await handleSearchFulltext(searchParams);
-    let result = response.body ? JSON.parse(response.body) : response;
+    const result = response.body ? JSON.parse(response.body) : response;
 
     // Add mode information to metadata
     if (result && typeof result === "object") {
