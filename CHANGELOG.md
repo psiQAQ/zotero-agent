@@ -4,6 +4,19 @@ Forked from [cookjohn/zotero-mcp](https://github.com/cookjohn/zotero-mcp) (upstr
 
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versioning adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.2.3] - 2026-12-24
+
+### Changed
+
+- Added support for Zotero 11. The update feed now reads the supported Zotero versions from the plugin manifest.
+- Switched uncached PDF text extraction and semantic indexing on Zotero 11 to Zotero's native document worker. Earlier versions keep the existing extraction path.
+
+### Fixed
+
+- Bound the semantic index status filters as query parameters so Zotero 11 can load the index column and clear failed entries.
+- Registered the semantic status column once per session and refreshed it across open library tabs and windows.
+- Preserved the item type in item details and collection results.
+
 ## [2.2.2] - 2026-08-05
 
 ### Changed

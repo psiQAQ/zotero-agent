@@ -17,6 +17,10 @@ const {
   config: { addonID },
 } = packageJson;
 
+const { strict_min_version, strict_max_version } = JSON.parse(
+  fs.readFileSync(path.join(rootDir, "addon", "manifest.json"), "utf-8"),
+).applications.zotero;
+
 const repoUrl = "https://github.com/psiQAQ/zotero-agent";
 
 function generateUpdateJson(isBeta = false) {
@@ -31,10 +35,7 @@ function generateUpdateJson(isBeta = false) {
             version: currentVersion,
             update_link: updateLink,
             applications: {
-              zotero: {
-                strict_min_version: "6.999",
-                strict_max_version: "10.99.99",
-              },
+              zotero: { strict_min_version, strict_max_version },
             },
           },
         ],
