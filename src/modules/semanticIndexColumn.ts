@@ -161,15 +161,12 @@ export async function refreshSemanticColumn(): Promise<void> {
   try {
     await refreshCacheAsync();
 
-    // Trigger ItemTree refresh if possible
-    // Note: This requires Zotero internals, may not be available in all versions
-    const mainWindow = Zotero.getMainWindow();
-    if (mainWindow) {
-      const itemsView = (mainWindow as any).ZoteroPane?.itemsView;
-      if (itemsView?.tree) {
-        // Invalidate the tree to trigger re-render
-        itemsView.tree.invalidate();
-        ztoolkit.log("[SemanticColumn] ItemTree invalidated for refresh");
+    for (const win of Zotero.getMainWindows()) {
+      const pane = win.ZoteroPane;
+      // Before Zotero 11 each window had one items view on ZoteroPane.
+      const views = (pane as any)?.libraryViews ?? [pane];
+      for (const view of views) {
+        view?.itemsView?.tree?.invalidate();
       }
     }
   } catch (error) {

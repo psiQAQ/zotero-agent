@@ -556,6 +556,8 @@ async function onStartup() {
   });
 
   BasicExampleFactory.registerPrefs();
+  // ItemTreeManager registers columns globally, including in new Zotero 11 windows.
+  await registerSemanticIndexColumn();
 
   await Promise.all(
     Zotero.getMainWindows().map((win) => onMainWindowLoad(win)),
@@ -591,9 +593,6 @@ async function onMainWindowLoad(win: _ZoteroTypes.MainWindow): Promise<void> {
 
   // Register context menu for semantic indexing
   registerSemanticIndexMenu(win);
-
-  // Register semantic index status column
-  registerSemanticIndexColumn();
 }
 
 async function onMainWindowUnload(win: Window): Promise<void> {

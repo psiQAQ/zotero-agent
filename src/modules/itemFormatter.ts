@@ -64,6 +64,9 @@ export async function formatItem(
   for (const field of fieldsToExport) {
     try {
       switch (field) {
+        case "itemType":
+          // Already set from item.itemType. It is not a bibliographic field.
+          break;
         case "attachments":
           try {
             const attachmentIds = item.getAttachments(false);
