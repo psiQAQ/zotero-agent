@@ -1339,7 +1339,10 @@ export class SemanticSearchService {
                     sharedProcessor || new PDFProcessor(ztoolkit);
                   const shouldTerminate = !sharedProcessor; // Only terminate if we created it
                   try {
-                    const textContent = await processor.extractText(filePath);
+                    const textContent = await processor.extractText(
+                      filePath,
+                      attachment.id,
+                    );
                     if (textContent && textContent.length > 0) {
                       const maxFullTextLength = 50000;
                       const finalContent =

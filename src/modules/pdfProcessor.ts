@@ -131,8 +131,18 @@ export class PDFProcessor {
    * @param path PDF文件路径
    * @returns Promise<string> 提取的文本内容
    */
-  async extractText(path: string): Promise<string> {
+  async extractText(path: string, attachmentID: number): Promise<string> {
     try {
+      // Zotero 11 moved its document worker and changed its message protocol.
+      // Let Zotero handle fonts and worker requests for the attachment.
+      if (parseInt(this.Zotero.version, 10) >= 11) {
+        const result = await this.Zotero.PDFWorker.getFullText(attachmentID);
+        if (!result?.text) {
+          throw new Error("PDF text extraction returned empty result");
+        }
+        return result.text;
+      }
+
       this.ztoolkit.log("[PDFProcessor] 开始提取文本:", { path });
 
       // Using IOUtils.read directly as per the sample code.

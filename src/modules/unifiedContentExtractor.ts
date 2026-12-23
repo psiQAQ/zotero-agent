@@ -667,19 +667,17 @@ export class UnifiedContentExtractor {
    */
   private async extractPDFText(
     filePath: string,
-    attachment?: any,
+    attachment: Zotero.Item,
   ): Promise<PDFTextResult> {
     // First try Zotero's cached fulltext (much faster)
-    if (attachment) {
-      const cached = await this.getZoteroCachedFulltext(attachment);
-      if (cached) {
-        const { content, ...fulltextIndex } = cached;
-        return {
-          content: TextFormatter.formatPDFText(content),
-          extractionMethod: "zotero_fulltext_cache",
-          fulltextIndex,
-        };
-      }
+    const cached = await this.getZoteroCachedFulltext(attachment);
+    if (cached) {
+      const { content, ...fulltextIndex } = cached;
+      return {
+        content: TextFormatter.formatPDFText(content),
+        extractionMethod: "zotero_fulltext_cache",
+        fulltextIndex,
+      };
     }
 
     // Fallback to PDFProcessor (slower, but works for new/unindexed PDFs)
@@ -688,7 +686,7 @@ export class UnifiedContentExtractor {
       ztoolkit.log(
         `[UnifiedContentExtractor] Fallback to PDFProcessor for: ${filePath}`,
       );
-      const rawText = await processor.extractText(filePath);
+      const rawText = await processor.extractText(filePath, attachment.id);
       return {
         content: TextFormatter.formatPDFText(rawText),
         extractionMethod: "pdf_processor",

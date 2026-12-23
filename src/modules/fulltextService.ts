@@ -138,7 +138,10 @@ export class FulltextService {
           const filePath = attachment.getFilePath();
           if (filePath) {
             try {
-              const rawText = await processor.extractText(filePath);
+              const rawText = await processor.extractText(
+                filePath,
+                attachment.id,
+              );
               content = TextFormatter.formatPDFText(rawText);
               extractionMethod = "pdf_processor";
             } catch (fileError) {

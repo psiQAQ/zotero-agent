@@ -58,7 +58,7 @@ export class PDFService {
     // Use the new PDFProcessor implementation with formatting
     const processor = new PDFProcessor(ztoolkit);
     try {
-      const rawText = await processor.extractText(filePath);
+      const rawText = await processor.extractText(filePath, attachment.id);
       // Apply PDF-specific text formatting
       return TextFormatter.formatPDFText(rawText);
     } finally {

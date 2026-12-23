@@ -535,16 +535,19 @@ registerSuite("protocol", async (t) => {
     },
   );
 
-  await t.scenario("semantic index status filters run on Zotero DB", async () => {
-    const { getVectorStore } = await import("./semantic/vectorStore");
-    const store = getVectorStore();
-    const indexed = await store.getSuccessfullyIndexedItems();
-    const failed = await store.getFailedItemKeys();
-    t.assertTrue(
-      failed.every((key) => !indexed.has(key)),
-      "failed items must not appear as indexed",
-    );
-  });
+  await t.scenario(
+    "semantic index status filters run on Zotero DB",
+    async () => {
+      const { getVectorStore } = await import("./semantic/vectorStore");
+      const store = getVectorStore();
+      const indexed = await store.getSuccessfullyIndexedItems();
+      const failed = await store.getFailedItemKeys();
+      t.assertTrue(
+        failed.every((key) => !indexed.has(key)),
+        "failed items must not appear as indexed",
+      );
+    },
+  );
 
   await t.scenario("semantic_search hybrid mode does not blow up", async () => {
     const semOn = Zotero.Prefs.get(PREF + "semantic.enabled", true) !== false;

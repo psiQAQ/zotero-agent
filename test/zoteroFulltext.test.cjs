@@ -129,3 +129,20 @@ test("search_fulltext uses Zotero's native fulltext index instead of scanning th
     ["itemType", "is", "attachment"],
   ]);
 });
+
+test("uncached Zotero 11 PDFs use the native document worker by attachment ID", async () => {
+  const { PDFProcessor } = require("../.tmp-test/pdfProcessor.js");
+  const zotero = {
+    version: "11.0",
+    PDFWorker: {
+      async getFullText(id) {
+        assert.equal(id, 42);
+        return { text: "Quartz prism", totalPages: 1 };
+      },
+    },
+  };
+  const processor = new PDFProcessor({ getGlobal: () => zotero, log() {} });
+  assert.equal(await processor.extractText("fixture.pdf", 42), "Quartz prism");
+  zotero.PDFWorker.getFullText = async () => ({ text: "" });
+  await assert.rejects(processor.extractText("empty.pdf", 42), /empty result/);
+});
